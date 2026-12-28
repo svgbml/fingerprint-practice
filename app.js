@@ -219,6 +219,7 @@ function renderResults() {
   $('results').replaceChildren(...(rows.length ? rows.map((k) => el('tr', {}, el('th', { scope: 'row' }, t(k.startsWith('p_') ? k : 'r_' + k)), el('td', {}, t('ofTotal', { n: all[k][1], total: all[k][0] })))) : [el('tr', {}, el('td', {}, t('noResults')))]),
     ...['falseMatch', 'falseExclusion'].filter((k) => all[k]).map((k) => el('tr', {}, el('th', { scope: 'row' }, t('r_' + k)), el('td', {}, num(all[k][0])))));
   $('clear').hidden = !rows.length && !recall('rounds', []).length;
+  showProgress($('results'), rows.filter((k) => !k.startsWith('p_')).map((k) => [...bothNames('r_' + k), all[k][1], all[k][0]])); // the patterns are in the total already
 }
 function renderHistory() {
   const rounds = Round.pick(recall('rounds', []), shown.mode, shown.level);
