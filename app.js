@@ -2,6 +2,8 @@
 // The screen. kit.js supplies $, el, t, num, recall, remember, download and start.
 const INK = { mine: '#0b57c4', good: '#0b7a41', missed: '#c25e00', bad: '#c3202d', type: '#7a2fb5', form: '#b0236b' };
 let mode = recall('mode', 'P'), level = recall('level', 1), ex = null, answer = null, job = 0, message = null;
+let round = null;  // against the clock: { done: [{ score, ms }], clock, open }; open is true while an answer is awaited
+let page = 'practice', shown = { mode, level }, last = null; // the progress page: what it shows, and the round that was just finished
 const ready = new Map(); // exercises made in advance
 
 // ---------- making exercises ----------
@@ -17,7 +19,7 @@ async function make(code, wanted, onProgress) { // returns null when it is no lo
   }
 }
 async function open(code) {
-  const mine = ++job;
+  const mine = ++job, byButton = document.activeElement === $('next');
   ({ mode, level } = Exercise.parse(code));
   remember('mode', mode); remember('level', level);
   ex = ready.get(code) ?? null;
@@ -31,20 +33,51 @@ async function open(code) {
     ex = made;
   }
   answer = { P: () => ({ step: 0 }), M: () => ({ type: 'end', marks: [], score: null }), V: () => ({ pairs: [], half: null, choice: null, score: null }) }[mode]();
+  if (round) round.open = true;
   render();
   if (mode === 'V') { views.mark.show(ex.mark, around(ex.mark)); views.print.show(ex.print); }
   else views.print.show(ex.print, mode === 'M' ? grown(ex.box) : undefined);
+  if (round) {
+    round.clock.start();
+    if (document.hidden) round.clock.pause();
+    tick();
+    if (byButton) (mode === 'P' ? $('task').querySelector('button') : views[mode === 'V' ? 'mark' : 'print'].canvas).focus({ preventScroll: true });
+  }
   // Prepare the next one while the person works on this one.
   const following = Exercise.newCode(mode, level), next = await make(following, () => mine === job);
   if (next) ready.set(following, next);
 }
-const fresh = () => open([...ready.keys()].find((c) => c.startsWith(`${mode}${level}`)) ?? Exercise.newCode(mode, level));
+const fresh = () => { scrollTo(0, 0); return open([...ready.keys()].find((c) => c.startsWith(`${mode}${level}`)) ?? Exercise.newCode(mode, level)); };
 const grown = (b, by = 22) => ({ x: b.x - by, y: b.y - by, w: b.side + 2 * by, h: b.side + 2 * by });
 function around(print) { // the part of the image where the mark is
   let [x0, y0, x1, y1] = [Print.W, Print.H, 0, 0];
   for (let y = 0; y < Print.H; y += 4) for (let x = 0; x < Print.W; x += 4) if (print.visible(x, y)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   return x1 > x0 ? { x: x0 - 15, y: y0 - 15, w: x1 - x0 + 30, h: y1 - y0 + 30 } : undefined;
 }
+
+// ---------- against the clock ----------
+function startRound(m = mode, l = level) {
+  mode = m; level = l; page = 'practice'; last = null;
+  round = { done: [], clock: Round.clock(), open: false };
+  fresh();
+}
+function answered() { // called when the timed question of an exercise is answered
+  if (!round) return;
+  round.done.push({ score: Round.share[mode](ex, answer), ms: round.clock.read() });
+  round.clock.pause();
+  round.open = false;
+  if (round.done.length < Round.SIZE[mode]) return;
+  const all = recall('rounds', []), before = Round.pick(all, mode, level).at(-1);
+  last = { now: Round.total(mode, level, round.done), before };
+  last.kept = remember('rounds', [...all, last.now]);
+}
+function tick() {
+  if (!round) return;
+  const s = Math.floor(round.clock.read() / 1000);
+  $('roundClock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+setInterval(tick, 250);
+document.addEventListener('visibilitychange', () => { if (round?.open) { if (document.hidden) round.clock.pause(); else round.clock.resume(); } });
 
 // ---------- results on this device ----------
 function record(what, right) {
@@ -127,9 +160,9 @@ function signLine(shape, colour, text, n, dash = '') {
 function formP() {
   const a = answer, right = a.pattern === ex.pattern, out = [];
   out.push(cell(title('askPattern'), choices('p_', Print.PATTERNS, a.pattern, ex.pattern, (k) => {
-    a.pattern = k; a.step = 1; record('pattern', k === ex.pattern); record(`p_${ex.pattern}`, k === ex.pattern); render();
+    a.pattern = k; a.step = 1; record('pattern', k === ex.pattern); record(`p_${ex.pattern}`, k === ex.pattern); answered(); render();
   }, 'patterns'), a.step > 0 && say(right ? t('right') : t('patternWas', { p: t('p_' + ex.pattern) }), right ? 'good' : 'bad'), a.step > 0 && say(t('why_' + ex.pattern))));
-  if (a.step > 0 && ex.side) {
+  if (a.step > 0 && ex.side && !round) { // a timed round only asks for the pattern, so that every exercise is the same amount of work
     out.push(cell(title('askSide'), say(t('hand_' + ex.hand)), choices('s_', ['ulnar', 'radial'], a.side, ex.side, (k) => { a.side = k; a.step = 2; record('side', k === ex.side); render(); }),
       a.side && say(t('sideWhy_' + ex.side), a.side === ex.side ? 'good' : 'bad')));
   }
@@ -151,7 +184,7 @@ function formM() {
     const type = (k) => el('label', {}, el('input', { type: 'radio', name: 'type', value: k, checked: a.type === k, onchange: () => { a.type = k; } }), el('span', {}, t('m_' + k)));
     return [cell(title('askMinutiae'), say(t('minutiaeHow')), el('fieldset', { id: 'types' }, el('legend', {}, t('markAs')), type('end'), type('split')),
       el('ul', { className: 'legend' }, signLine('end', INK.mine, t('ends'), a.marks.filter((m) => m.type === 'end').length), signLine('split', INK.mine, t('splits'), a.marks.filter((m) => m.type === 'split').length)),
-      act('check', () => { a.score = Exercise.scoreMinutiae(ex, a.marks); message = null; const { found, total, extra } = a.score; record('minutiae', found >= 0.8 * total && extra <= 0.2 * total); render(); }, { disabled: !a.marks.length }))];
+      act('check', () => { a.score = Exercise.scoreMinutiae(ex, a.marks); message = null; const { found, total, extra } = a.score; record('minutiae', found >= 0.8 * total && extra <= 0.2 * total); answered(); render(); }, { disabled: !a.marks.length }))];
   }
   return [cell(el('h2', {}, t('foundOf', { n: s.found, total: s.total })), el('ul', { className: 'legend' },
     signLine('both', INK.good, t('l_found'), s.found), signLine('both', INK.type, t('l_type'), s.type), signLine('both', INK.missed, t('l_missed'), s.missed.length, '3 2'), signLine('cross', INK.bad, t('l_extra'), s.extra),
@@ -168,6 +201,7 @@ function formV() {
       a.score = { verdict: Exercise.scoreConclusion(ex, k), pairs: Exercise.scorePairs(ex, a.pairs) };
       record('conclusion', a.score.verdict === 'right');
       if (a.score.verdict === 'wrong') record(k === 'same' ? 'falseMatch' : 'falseExclusion', false);
+      answered();
       render();
     })))));
     return out;
@@ -184,10 +218,30 @@ function renderResults() {
   const all = recall('results', {}), rows = ['pattern', ...Print.PATTERNS.map((p) => 'p_' + p), 'side', 'count', 'minutiae', 'conclusion'].filter((k) => all[k]);
   $('results').replaceChildren(...(rows.length ? rows.map((k) => el('tr', {}, el('th', { scope: 'row' }, t(k.startsWith('p_') ? k : 'r_' + k)), el('td', {}, t('ofTotal', { n: all[k][1], total: all[k][0] })))) : [el('tr', {}, el('td', {}, t('noResults')))]),
     ...['falseMatch', 'falseExclusion'].filter((k) => all[k]).map((k) => el('tr', {}, el('th', { scope: 'row' }, t('r_' + k)), el('td', {}, num(all[k][0])))));
-  $('clear').hidden = !rows.length;
+  $('clear').hidden = !rows.length && !recall('rounds', []).length;
+}
+function renderHistory() {
+  const rounds = Round.pick(recall('rounds', []), shown.mode, shown.level);
+  document.querySelectorAll('#histModes input').forEach((i) => { i.checked = i.value === shown.mode; });
+  document.querySelectorAll('#histLevels input').forEach((i) => { i.checked = Number(i.value) === shown.level; });
+  $('histStart').textContent = t('startRound', { n: Round.SIZE[shown.mode] });
+  const show = (r) => ({ score: Progress.percent(r.score), time: Progress.time(r.ms) });
+  $('roundDone').textContent = !last ? '' : [t('roundDone', show(last.now)), last.before && t('roundBefore', show(last.before)), !last.kept && t('notKept')].filter(Boolean).join(' ');
+  $('noRounds').hidden = rounds.length > 0;
+  $('charts').hidden = $('roundsPart').hidden = !rounds.length;
+  if (rounds.length) Progress.draw($('charts'), $('rounds'), rounds);
+  else { $('charts').replaceChildren(); $('rounds').replaceChildren(); }
 }
 function render() {
-  document.querySelectorAll('#modes button').forEach((b) => b.setAttribute('aria-current', b.dataset.mode === mode));
+  const history = page === 'history', full = round && round.done.length === Round.SIZE[mode];
+  $('practice').hidden = history; $('history').hidden = !history;
+  document.body.classList.toggle('timed', !!round);
+  document.querySelectorAll('#modes button').forEach((b) => { b.setAttribute('aria-current', history ? b.id === 'showHistory' : b.dataset.mode === mode); b.disabled = !!round; });
+  $('setup').hidden = !!round; $('round').hidden = !round;
+  $('startRound').textContent = t('startRound', { n: Round.SIZE[mode] });
+  if (round) $('roundCount').textContent = t('roundCount', { i: Math.min(Round.SIZE[mode], round.done.length + (round.open || !answer || !ex ? 1 : 0)), n: Round.SIZE[mode] });
+  $('next').textContent = t(full ? 'seeRound' : 'next');
+  $('next').disabled = !!round && (round.open || !ex);
   document.querySelectorAll('#levels input').forEach((i) => { i.checked = Number(i.value) === level; });
   for (const k of ['controls', 'sources']) $(k).replaceChildren(...TEXT[lang][k].map((x) => el('li', {}, ...(Array.isArray(x) ? [el('a', { href: x[1], target: '_blank', rel: 'noreferrer' }, x[0])] : [x]))));
   document.querySelectorAll('.zoom').forEach((z) => {
@@ -208,17 +262,35 @@ function render() {
     (list.slice(held).find((b) => !b.disabled) ?? $('next')).focus();
   }
   renderResults();
+  if (history) renderHistory();
   views.mark.paint(); views.print.paint();
 }
 
-document.querySelectorAll('#modes button').forEach((b) => { b.onclick = () => { if (b.dataset.mode !== mode) open(Exercise.newCode(b.dataset.mode, level)); }; });
+document.querySelectorAll('#modes [data-mode]').forEach((b) => { b.onclick = () => { page = 'practice'; last = null; if (b.dataset.mode !== mode) open(Exercise.newCode(b.dataset.mode, level)); else render(); }; });
+function showHistory() { page = 'history'; shown = { mode, level }; render(); }
+$('showHistory').onclick = showHistory;
+document.querySelectorAll('#histModes input').forEach((i) => { i.onchange = () => { shown.mode = i.value; last = null; render(); }; });
+document.querySelectorAll('#histLevels input').forEach((i) => { i.onchange = () => { shown.level = Number(i.value); last = null; render(); }; });
+$('startRound').onclick = () => startRound();
+$('histStart').onclick = () => startRound(shown.mode, shown.level);
+$('stopRound').onclick = () => { const full = round.done.length === Round.SIZE[mode]; round = null; message = full ? null : ['roundStopped']; render(); };
+new ResizeObserver(() => { if (page === 'history') renderHistory(); }).observe($('history'));
 document.querySelectorAll('#levels input').forEach((i) => { i.onchange = () => open(Exercise.newCode(mode, Number(i.value))); });
 $('codeForm').onsubmit = (e) => {
   e.preventDefault();
   const c = Exercise.parse($('code').value);
   if (c) open(c.code); else { message = ['badCode']; $('status').textContent = t('badCode'); }
 };
-$('next').onclick = fresh;
+$('next').onclick = () => {
+  if (round && round.done.length === Round.SIZE[mode]) { round = null; showHistory(); $('histStart').focus({ preventScroll: true }); scrollTo(0, 0); } else fresh();
+};
 start();
-$('clear').onclick = () => { remember('results', {}); render(); };
+let sure = false; // erasing asks for a second click
+$('clear').onclick = () => {
+  if (sure) { remember('results', {}); remember('rounds', []); last = null; }
+  sure = !sure;
+  render();
+  $('clear').textContent = t(sure ? 'clearSure' : 'clear');
+};
+$('clear').onblur = () => { sure = false; $('clear').textContent = t('clear'); };
 fresh();

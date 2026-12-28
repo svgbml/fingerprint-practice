@@ -74,6 +74,47 @@ const views = [['nl-NL', 'light', 1280, 800], ['en-GB', 'dark', 1280, 800], ['nl
     await page.focus('#printView');
     for (const k of ['ArrowRight', 'Shift+ArrowDown', '+', 'Enter']) await page.keyboard.press(k);
     check(await page.evaluate(() => answer.marks.length === 1), 'keyboard: no point placed');
+
+    // A complete timed round, on one computer screen and one phone screen; the charts get invented rounds.
+    if (name === 'nl-light-1280' || name === 'en-light-390') {
+      const [m, n] = name === 'nl-light-1280' ? ['P', 10] : ['M', 3];
+      await page.click(`#modes [data-mode=${m}]`);
+      await page.waitForFunction((k) => ex?.mode === k && answer, m, { timeout: 60000 });
+      await page.click('#startRound');
+      for (let i = 0; i < n; i++) {
+        await page.waitForFunction((k) => round?.open && round.done.length === k, i, { timeout: 60000 });
+        check(await page.evaluate(() => $('next').disabled && round.clock.read() < 1500), 'round: the clock should start at 0 and Next should wait');
+        if (i === 1) await shot('round');
+        if (m === 'P') await pick(`p_${await page.evaluate((k) => (k ? ex.pattern : Print.PATTERNS.find((q) => q !== ex.pattern)), i)}`); // the first one wrong
+        else {
+          for (const q of await page.evaluate(() => ex.print.key.filter((o) => o.sure && Exercise.within(ex.box, o)).map(({ x, y, type }) => ({ x, y, type })))) { await page.locator(`#types input[value=${q.type}]`).check(); await click('print', q); }
+          await page.locator('#task .act').click();
+        }
+        if (i === 1) await shot('round-answer');
+        await page.click('#next');
+      }
+      const r = await page.evaluate(() => ({ list: recall('rounds', []), page, open: !!round }));
+      check(r.list.length === 1 && r.page === 'history' && !r.open && r.list[0].ms > 0 && Math.abs(r.list[0].score - (m === 'P' ? 0.9 : 1)) < 1e-9, `round: ${JSON.stringify(r)}`);
+      await shot('round-done');
+      await page.click('#histStart');
+      await page.waitForFunction(() => round?.open, null, { timeout: 60000 });
+      await page.click('#stopRound');
+      check(await page.evaluate(() => !round && recall('rounds', []).length === 1), 'round: stopping should save nothing');
+    }
+    await page.evaluate(() => {
+      const score = [0.5, 0.6, 0.6, 0.7, 0.6, 0.8, 0.8, 0.7, 0.9, 0.9, 0.8, 1], ms = [14200, 13100, 11800, 12500, 9900, 9400, 8300, 8800, 7600, 6900, 7100, 6200];
+      remember('rounds', score.map((s, i) => ({ at: Date.UTC(2027, 0, 4 + i * 2, 15, 7 * i), mode: 'P', level: 1, score: s, ms: ms[i] })));
+      mode = 'P'; level = 1; showHistory();
+    });
+    check(await page.locator('#charts .dot').count() === 24 && await page.locator('#rounds tbody tr').count() === 12, 'progress: every round should be in the charts and the table');
+    await page.focus('#charts');
+    await page.keyboard.press('ArrowLeft');
+    check(/80%/.test(await page.textContent('.point')), 'progress: the arrow key should show the round before');
+    await shot('progress');
+    await page.click('#clear');
+    check(await page.evaluate(() => recall('rounds', []).length === 12), 'progress: one click should not erase');
+    await page.click('#clear');
+    check(await page.evaluate(() => recall('rounds', []).length === 0) && await page.isVisible('#noRounds'), 'progress: not erased');
     await page.click('#help');
     await shot('help');
     await context.close();

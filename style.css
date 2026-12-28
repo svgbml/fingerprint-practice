@@ -36,7 +36,8 @@ nav button { border:0; border-radius:3px 3px 0 0; background:transparent; font-s
 nav button[aria-current=true] { background:var(--card); box-shadow:inset 0 3px var(--form); font-weight:600 }
 header .end button { background:transparent }
 
-main { flex:1; display:grid; min-height:0; background:var(--card) }
+main { flex:1; min-height:0; background:var(--card) }
+#practice { display:grid }
 #prints { position:relative; display:grid; grid-auto-columns:minmax(0,1fr); grid-auto-flow:column; gap:1px; background:var(--line); min-width:0; min-height:0 }
 figure { position:relative; margin:0; background:var(--table); min-width:0; min-height:0; overflow:hidden }
 canvas { display:block; width:100%; height:100%; touch-action:none; cursor:crosshair }
@@ -77,19 +78,41 @@ input[type=number] { width:6rem }
 #status { padding:.6rem 1rem 0; min-height:1.5em }
 #next { margin:.8rem 1rem 1rem; margin-top:auto }
 
+#round { grid-template-columns:1fr auto; align-items:center }
+#round p { display:flex; flex-wrap:wrap; gap:0 .8rem; align-items:baseline }
+#roundClock { font:600 1.5rem/1.2 var(--head); font-variant-numeric:tabular-nums }
+
+#history { overflow-y:auto; padding:1.2rem 1.5rem 2rem }
+#history h2 { font-size:1.6rem }
+#roundDone { font-size:1.1rem; margin-top:.3rem }
+.filters { display:flex; flex-wrap:wrap; gap:.8rem 2rem; align-items:end; margin:1rem 0 }
+.filters span { padding:0 .8rem }
+#charts, .tables { max-width:60rem }
+#charts svg { display:block; max-width:100%; touch-action:pan-y }
+#charts text { font:13px "Segoe UI",system-ui,sans-serif; fill:var(--dim); font-variant-numeric:tabular-nums }
+.point { font-variant-numeric:tabular-nums; min-height:1.5em }
+.grid { stroke:var(--line); stroke-width:1; opacity:.6 }
+.guide { stroke:var(--dim); stroke-width:1 }
+.curve { fill:none; stroke:var(--form); stroke-width:2; stroke-linejoin:round }
+.dot { fill:var(--form); stroke:var(--card); stroke-width:2 }
+.here { fill:var(--card); stroke:var(--form); stroke-width:3 }
+.tables { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(20rem,100%),1fr)); gap:0 2.5rem }
+.scroll { max-height:22rem; overflow:auto }
+table { border-collapse:collapse; margin-bottom:.8rem; font-variant-numeric:tabular-nums }
+th, td { text-align:left; font-weight:400; padding:.3rem 1.2rem .3rem 0; border-bottom:1px solid var(--line) }
+thead th { font-weight:600; position:sticky; top:0; background:var(--card) }
+
 dialog { border:0; border-radius:3px; border-top:4px solid var(--form); padding:1.4rem; max-width:min(46rem,94vw); max-height:92dvh; color:var(--ink); background:var(--card) }
 dialog::backdrop { background:rgba(15,18,32,.65) }
 dialog ul { margin:0; padding-left:1.2rem }
 dialog li { margin:.2rem 0 }
 dialog form { margin-top:1.2rem }
-dialog table { border-collapse:collapse; margin-bottom:.6rem }
-dialog th, dialog td { text-align:left; font-weight:400; padding:.3rem 1.2rem .3rem 0; border-bottom:1px solid var(--line) }
 .check { display:flex; gap:.5rem; align-items:center; min-height:44px }
 .check input { width:1.2rem; height:1.2rem; accent-color:var(--form) }
 
 @media (min-width:900px) {
   body { height:100dvh }
-  main { grid-template-columns:minmax(0,1fr) 23rem }
+  #practice { grid-template-columns:minmax(0,1fr) 23rem }
 }
 @media (max-width:899px) {
   #prints { height:62vh }
@@ -98,5 +121,8 @@ dialog th, dialog td { text-align:left; font-weight:400; padding:.3rem 1.2rem .3
   header .end { padding-bottom:0 }
   header h1 { padding:0; align-self:center }
   nav { order:3; width:100% }
-  nav button { flex:1; padding:.4rem }
+  nav button { flex:1 1 auto; padding:.4rem .2rem; font-size:1rem }
+  #history { padding:1rem }
+  .timed #prints { height:50vh }
+  .timed #prints.two { height:72vh }
 }
