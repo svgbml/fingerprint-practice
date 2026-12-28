@@ -1,0 +1,1565 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://raw.githubusercontent.com/svgbml/fingerprint-practice/program/; form-action 'none'; base-uri 'none'">
+<title>Vingerafdruk Oefenen</title>
+<link rel="icon" href="data:,">
+<style>
+/* A fingerprint card: white form, magenta form lines, blue-black ink, on the grey of a light table. */
+:root { color-scheme:light dark;
+  --table:light-dark(#cfd6dc,#15181e); --card:light-dark(#fff,#222732); --paper:light-dark(#fff,#dfe2e6);
+  --ink:light-dark(#1b2143,#e8eaf3); --dim:light-dark(#555d78,#a9b0c6); --form:light-dark(#b0236b,#f07fb4); --line:light-dark(#e2a9c6,#6e3a55); --wash:light-dark(#fbeef4,#33242f);
+  --act:light-dark(#1b2143,#e8eaf3); --act-ink:light-dark(#fff,#1b2143);
+  --good:light-dark(#0b6b3a,#6fd79f); --bad:light-dark(#b3202c,#ff9a9a); --warn:light-dark(#8a4b00,#f4bd6a);
+  --head:"Gill Sans","Gill Sans MT",Candara,"Trebuchet MS",sans-serif }
+:root[data-theme=light] { color-scheme:light }
+:root[data-theme=dark] { color-scheme:dark }
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body { margin:0; min-height:100dvh; display:flex; flex-direction:column; background:var(--table); color:var(--ink); font:16px/1.45 "Segoe UI",system-ui,sans-serif }
+h1, h2, h3, legend, nav button, figcaption { font-family:var(--head) }
+h1, h2, h3, p { margin:0 }
+h1 { font-size:1.35rem; font-weight:600 }
+h2 { font-size:1.3rem; font-weight:600; line-height:1.2 }
+h3 { font-size:1.1rem; font-weight:600; margin:1.2rem 0 .3rem }
+a { color:var(--form) }
+button, select, input[type=text], input[type=number] { font:inherit; min-height:44px; padding:.3rem .8rem; border:1px solid var(--dim); border-radius:3px; background:var(--card); color:var(--ink) }
+button, select { cursor:pointer }
+button:hover:not(:disabled) { background:var(--wash); border-color:var(--form) }
+button:disabled { opacity:.75; cursor:default }
+.act { background:var(--act); color:var(--act-ink); border-color:var(--act); font-weight:600 }
+.act:hover:not(:disabled) { background:var(--form); color:light-dark(#fff,#1b2143) }
+:focus-visible { outline:3px solid var(--form); outline-offset:2px }
+.row { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center }
+.dim { color:var(--dim) }
+
+#update { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.5rem 1rem; background:var(--wash) }
+#update p { flex:1 1 18rem }
+header { display:flex; flex-wrap:wrap; gap:.4rem 2rem; align-items:end; padding:.6rem 1rem 0 }
+header h1 { padding-bottom:.55rem }
+header .end { margin-left:auto; display:flex; gap:.4rem; padding-bottom:.4rem }
+nav { display:flex; gap:.25rem }
+nav button { border:0; border-radius:3px 3px 0 0; background:transparent; font-size:1.1rem; padding:.4rem 1rem }
+nav button[aria-current=true] { background:var(--card); box-shadow:inset 0 3px var(--form); font-weight:600 }
+header .end button { background:transparent }
+
+main { flex:1; min-height:0; background:var(--card) }
+#practice { display:grid }
+#prints { position:relative; display:grid; grid-auto-columns:minmax(0,1fr); grid-auto-flow:column; gap:1px; background:var(--line); min-width:0; min-height:0 }
+figure { position:relative; margin:0; background:var(--table); min-width:0; min-height:0; overflow:hidden }
+canvas { display:block; width:100%; height:100%; touch-action:none; cursor:crosshair }
+canvas:focus-visible { outline-offset:-3px }
+figcaption { position:absolute; z-index:1; left:.6rem; top:.6rem; padding:.15rem .6rem; background:var(--card); font-size:1.05rem; pointer-events:none }
+.zoom { position:absolute; right:.6rem; top:.6rem; display:flex; gap:.25rem }
+.zoom button { min-width:44px; padding:0 .6rem }
+#busy { position:absolute; inset:0; display:grid; place-content:center; justify-items:center; gap:.6rem; background:var(--table); font:1.2rem var(--head) }
+progress { width:14rem; accent-color:var(--form) }
+
+#slip { display:flex; flex-direction:column; min-width:0; overflow-y:auto }
+.cell { padding:.8rem 1rem; border-bottom:1px solid var(--line); display:grid; gap:.6rem }
+fieldset { border:0; margin:0; padding:0; display:flex; min-width:0 }
+legend { color:var(--form); padding:0 0 .2rem; font-size:1rem }
+fieldset label { flex:1; position:relative; text-align:center; cursor:pointer }
+fieldset input { position:absolute; inset:0; opacity:0; width:100%; height:100%; margin:0; cursor:pointer }
+fieldset span { display:grid; place-content:center; min-height:44px; padding:0 .4rem; border:1px solid var(--dim); margin-left:-1px }
+fieldset input:checked + span { background:var(--act); color:var(--act-ink); border-color:var(--act) }
+fieldset input:focus-visible + span { outline:3px solid var(--form); outline-offset:2px; position:relative; z-index:1 }
+#codeForm { display:flex; gap:.5rem; align-items:center }
+#codeForm label { color:var(--form); font-family:var(--head) }
+#code { flex:1; min-width:0; width:7rem; font-variant-numeric:tabular-nums }
+#task .answers { display:grid; gap:.4rem }
+#task .patterns { grid-template-columns:1fr 1fr }
+#task .answers button { text-align:left; line-height:1.25 }
+#task button.right { background:var(--good); color:light-dark(#fff,#10231a); border-color:var(--good); opacity:1 }
+#task button.wrong { background:var(--bad); color:light-dark(#fff,#2b0d10); border-color:var(--bad); opacity:1 }
+.good { color:var(--good); font-weight:600 }
+.bad { color:var(--bad); font-weight:600 }
+.warn { color:var(--warn); font-weight:600 }
+.legend { list-style:none; margin:0; padding:0; display:grid; gap:.35rem }
+.legend li { display:grid; grid-template-columns:28px 1fr auto; gap:.5rem; align-items:center }
+.legend b { font-variant-numeric:tabular-nums }
+.legend svg { background:#fff; border-radius:2px }
+.pairs { margin:0; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:.35rem }
+.pairs button { padding:.1rem .7rem }
+input[type=number] { width:6rem }
+#status { padding:.6rem 1rem 0; min-height:1.5em }
+#next { margin:.8rem 1rem 1rem; margin-top:auto }
+
+#round { grid-template-columns:1fr auto; align-items:center }
+#round p { display:flex; flex-wrap:wrap; gap:0 .8rem; align-items:baseline }
+#roundClock { font:600 1.5rem/1.2 var(--head); font-variant-numeric:tabular-nums }
+
+#history { overflow-y:auto; padding:1.2rem 1.5rem 2rem }
+#history h2 { font-size:1.6rem }
+#roundDone { font-size:1.1rem; margin-top:.3rem }
+.filters { display:flex; flex-wrap:wrap; gap:.8rem 2rem; align-items:end; margin:1rem 0 }
+.filters span { padding:0 .8rem }
+#charts, .tables { max-width:60rem }
+#charts svg { display:block; max-width:100%; touch-action:pan-y }
+#charts text { font:13px "Segoe UI",system-ui,sans-serif; fill:var(--dim); font-variant-numeric:tabular-nums }
+.point { font-variant-numeric:tabular-nums; min-height:1.5em }
+.grid { stroke:var(--line); stroke-width:1; opacity:.6 }
+.guide { stroke:var(--dim); stroke-width:1 }
+.curve { fill:none; stroke:var(--form); stroke-width:2; stroke-linejoin:round }
+.dot { fill:var(--form); stroke:var(--card); stroke-width:2 }
+.here { fill:var(--card); stroke:var(--form); stroke-width:3 }
+.tables { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(20rem,100%),1fr)); gap:0 2.5rem }
+.scroll { max-height:22rem; overflow:auto }
+table { border-collapse:collapse; margin-bottom:.8rem; font-variant-numeric:tabular-nums }
+th, td { text-align:left; font-weight:400; padding:.3rem 1.2rem .3rem 0; border-bottom:1px solid var(--line) }
+thead th { font-weight:600; position:sticky; top:0; background:var(--card) }
+
+dialog { border:0; border-radius:3px; border-top:4px solid var(--form); padding:1.4rem; max-width:min(46rem,94vw); max-height:92dvh; color:var(--ink); background:var(--card) }
+dialog::backdrop { background:rgba(15,18,32,.65) }
+dialog ul { margin:0; padding-left:1.2rem }
+dialog li { margin:.2rem 0 }
+dialog form { margin-top:1.2rem }
+.check { display:flex; gap:.5rem; align-items:center; min-height:44px }
+.check input { width:1.2rem; height:1.2rem; accent-color:var(--form) }
+
+@media (min-width:900px) {
+  body { height:100dvh }
+  #practice { grid-template-columns:minmax(0,1fr) 23rem }
+}
+@media (max-width:899px) {
+  #prints { height:62vh }
+  #prints.two { grid-auto-flow:row; grid-auto-rows:minmax(0,1fr); height:84vh }
+  header { gap:.3rem .8rem }
+  header .end { padding-bottom:0 }
+  header h1 { padding:0; align-self:center }
+  nav { order:3; width:100% }
+  nav button { flex:1 1 auto; padding:.4rem .2rem; font-size:1rem }
+  #history { padding:1rem }
+  .timed #prints { height:50vh }
+  .timed #prints.two { height:72vh }
+}
+</style>
+</head>
+<body>
+<div id="update" role="status" hidden>
+  <p id="updateText"></p>
+  <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+  <button type="button" id="updateLater" data-t="updateLater"></button>
+</div>
+<header>
+  <h1 data-t="app"></h1>
+  <nav id="modes">
+    <button type="button" data-mode="P" data-t="modeP"></button>
+    <button type="button" data-mode="M" data-t="modeM"></button>
+    <button type="button" data-mode="V" data-t="modeV"></button>
+    <button type="button" id="showHistory" data-t="history"></button>
+  </nav>
+  <div class="end">
+    <button type="button" id="help" data-t="help"></button>
+    <button type="button" id="lang"></button>
+  </div>
+</header>
+<main id="practice">
+  <section id="prints">
+    <figure id="markPane" hidden>
+      <figcaption data-t="mark"></figcaption>
+      <canvas id="markView" tabindex="0"></canvas>
+      <div class="zoom" data-view="mark"></div>
+    </figure>
+    <figure id="printPane">
+      <figcaption id="printName"></figcaption>
+      <canvas id="printView" tabindex="0"></canvas>
+      <div class="zoom" data-view="print"></div>
+    </figure>
+    <div id="busy" role="status"><span data-t="busy"></span><progress id="progress" max="1" value="0"></progress></div>
+  </section>
+  <section id="slip">
+    <div class="cell" id="setup">
+      <fieldset id="levels"><legend data-t="level"></legend>
+        <label><input type="radio" name="level" value="1"><span data-t="level_1"></span></label>
+        <label><input type="radio" name="level" value="2"><span data-t="level_2"></span></label>
+        <label><input type="radio" name="level" value="3"><span data-t="level_3"></span></label>
+      </fieldset>
+      <form id="codeForm"><label for="code" data-t="code"></label><input type="text" id="code" autocomplete="off" spellcheck="false" maxlength="9"><button data-t="openCode"></button></form>
+      <button type="button" id="startRound"></button>
+    </div>
+    <div class="cell" id="round" hidden>
+      <p><span id="roundCount"></span><b id="roundClock"></b></p>
+      <button type="button" id="stopRound" data-t="stopRound"></button>
+    </div>
+    <div id="task"></div>
+    <p id="status" role="status"></p>
+    <button type="button" id="next" class="act" data-t="next"></button>
+  </section>
+</main>
+<main id="history" hidden>
+  <h2 data-t="history"></h2>
+  <p id="roundDone" role="status"></p>
+  <div class="filters">
+    <fieldset id="histModes"><legend data-t="exercise"></legend>
+      <label><input type="radio" name="histMode" value="P"><span data-t="modeP"></span></label>
+      <label><input type="radio" name="histMode" value="M"><span data-t="modeM"></span></label>
+      <label><input type="radio" name="histMode" value="V"><span data-t="modeV"></span></label>
+    </fieldset>
+    <fieldset id="histLevels"><legend data-t="level"></legend>
+      <label><input type="radio" name="histLevel" value="1"><span data-t="level_1"></span></label>
+      <label><input type="radio" name="histLevel" value="2"><span data-t="level_2"></span></label>
+      <label><input type="radio" name="histLevel" value="3"><span data-t="level_3"></span></label>
+    </fieldset>
+    <button type="button" id="histStart" class="act"></button>
+  </div>
+  <p id="noRounds" data-t="noRounds"></p>
+  <div id="charts" tabindex="0"></div>
+  <div class="tables">
+    <section id="roundsPart"><h3 data-t="allRounds"></h3><div class="scroll"><table id="rounds"></table></div></section>
+    <section><h3 data-t="resultsTitle"></h3><table id="results"></table><button type="button" id="clear" data-t="clear"></button></section>
+  </div>
+</main>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="help"></h2>
+  <h3 data-t="controlsTitle"></h3><ul id="controls"></ul>
+  <h3 data-t="limitsTitle"></h3><ul id="limits"></ul>
+  <h3 data-t="sourcesTitle"></h3><ul id="sources"></ul>
+  <h3><label for="theme" data-t="theme"></label></h3><select id="theme"></select>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="check"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script>
+'use strict';
+// Everything that differs per tool and is needed in more than one place.
+const TOOL = {
+  id: 'fingerprint-practice',          // name of the repository; also the prefix for everything stored in the browser
+  version: '1.2.0',      // the release gets the same number, with a v in front
+  file: 'Fingerprint-Practice.html',      // the finished program in dist/
+  connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
+};
+if (typeof module !== 'undefined') module.exports = TOOL;
+</script>
+<script>
+'use strict';
+// Texts of the shared parts. The texts of the tool itself are in text.js; a text there with the same name wins.
+globalThis.KIT_TEXT = {
+  nl: {
+    other: 'English', help: 'Uitleg', close: 'Sluiten', clear: 'Leegmaken', release: 'Laat los om te openen', limitsTitle: 'Waar je op moet letten',
+    theme: 'Weergave', theme_system: 'Zoals het apparaat', theme_light: 'Licht', theme_dark: 'Donker',
+    networkTitle: 'Internet', networkSealed: 'Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert de browser elke verbinding, tot je op Leegmaken klikt.',
+    networkOther: 'Het programma haalt gegevens op bij: {hosts}.', networkUpdates: 'Het gedownloade programma kijkt hoogstens één keer per dag bij GitHub of er een nieuwe versie is.', versionNow: 'Dit is versie {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Feedback geven op GitHub', feedbackText: 'Opent een bericht op GitHub met alleen de naam en versie van dit programma, je browser en de taal al ingevuld. Je leest het na en verstuurt het zelf. Daarvoor heb je een GitHub-account nodig, en iedereen kan het bericht lezen.',
+    feedbackWhat: '**Wat gaat er mis, of wat mis je?**', feedbackBefore: '**Wat deed je vlak daarvoor?**', feedbackPublic: '_Iedereen kan dit lezen. Zet er geen zaakgegevens, namen of eigen bestanden in._',
+    feedbackLang: 'Nederlands', feedbackFile: 'geopend als bestand', feedbackWeb: 'geopend op een website',
+    progressOpen: 'Naar mijn voortgang', progressText: 'zet deze totalen op één pagina met die van de andere oefentools. Ze blijven in je browser.',
+    updateNew: 'Versie {v} staat klaar; je gebruikt {now}. Klik op Bijwerken en kies dit programmabestand om het te vervangen.',
+    updateInstall: 'Bijwerken', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Zoek nu', updateAuto: 'Elke dag automatisch naar updates zoeken', updatePage: 'Alle versies op GitHub',
+    updateBusy: 'Bezig met zoeken.', updateNone: 'Je hebt de nieuwste versie.', updateFail: 'Zoeken lukte niet. Controleer je internetverbinding of probeer het later opnieuw.',
+    updateSealed: 'Er is een bestand open, dus internet is geblokkeerd. Klik eerst op Leegmaken.',
+    updateSaved: 'Versie {v} staat bij je downloads. Open dat bestand; het oude kun je weggooien.', updateWriteFail: 'Vervangen lukte niet. Download versie {v} via Uitleg, Alle versies op GitHub.',
+    updateDone: 'Bijgewerkt naar versie {v}.', updateElsewhere: 'Versie {v} is opgeslagen, maar dit is nog het oude bestand. Open het nieuwe.',
+  },
+  en: {
+    other: 'Nederlands', help: 'Help', close: 'Close', clear: 'Clear', release: 'Release to open', limitsTitle: 'Keep in mind',
+    theme: 'Appearance', theme_system: 'Same as device', theme_light: 'Light', theme_dark: 'Dark',
+    networkTitle: 'Internet', networkSealed: 'Your files stay on your own computer. As soon as you open a file, the browser blocks every connection, until you click Clear.',
+    networkOther: 'The program gets data from: {hosts}.', networkUpdates: 'The downloaded program asks GitHub at most once a day whether there is a new version.', versionNow: 'This is version {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Give feedback on GitHub', feedbackText: 'Opens a message on GitHub with only the name and version of this program, your browser and the language filled in. You read it and send it yourself. You need a GitHub account for that, and everyone can read the message.',
+    feedbackWhat: '**What goes wrong, or what is missing?**', feedbackBefore: '**What did you do just before that?**', feedbackPublic: '_Everyone can read this. Do not include case data, names or your own files._',
+    feedbackLang: 'English', feedbackFile: 'opened as a file', feedbackWeb: 'opened on a website',
+    progressOpen: 'To my progress', progressText: 'puts these totals on one page with those of the other practice tools. They stay in your browser.',
+    updateNew: 'Version {v} is ready; you are using {now}. Click Update and choose this program file to replace it.',
+    updateInstall: 'Update', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Check now', updateAuto: 'Check for updates automatically every day', updatePage: 'All versions on GitHub',
+    updateBusy: 'Checking.', updateNone: 'You have the latest version.', updateFail: 'Checking failed. Check your internet connection or try again later.',
+    updateSealed: 'A file is open, so internet is blocked. Click Clear first.',
+    updateSaved: 'Version {v} is in your downloads. Open that file; you can delete the old one.', updateWriteFail: 'Replacing failed. Download version {v} through Help, All versions on GitHub.',
+    updateDone: 'Updated to version {v}.', updateElsewhere: 'Version {v} is saved, but this is still the old file. Open the new one.',
+  },
+};
+</script>
+<script>
+'use strict';
+// Shared by all tools made from the starter kit: files, tables, language, theme, storage and updates.
+// Keep changes for one tool in app.js, so that this file stays the same everywhere.
+
+// ---------- without a screen (also used by test.js) ----------
+const Kit = {
+  // Reads comma, semicolon or tab separated text, with quotes, into rows of cells.
+  parseCsv(text) {
+    text = text.replace(/^\uFEFF/, '');
+    const first = text.split(/\r?\n/, 1)[0].replace(/"[^"]*"/g, '');
+    const sep = [';', '\t', ','].map((s) => [first.split(s).length, s]).sort((a, b) => b[0] - a[0])[0][1];
+    const rows = [];
+    let row = [], cell = '', quoted = false;
+    const endRow = () => { row.push(cell); if (row.length > 1 || row[0].trim()) rows.push(row); row = []; cell = ''; };
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c !== '"') cell += c;
+        else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false;
+      } else if (c === '"' && cell === '') quoted = true;
+      else if (c === sep) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; endRow(); }
+      else cell += c;
+    }
+    if (cell || row.length) endRow();
+    return rows;
+  },
+  // Dutch Excel expects a semicolon and a decimal comma. Text that Excel would run as a formula gets an apostrophe.
+  toCsv(rows, lang) {
+    const nl = lang === 'nl', sep = nl ? ';' : ',';
+    const cell = (v) => {
+      if (typeof v === 'number') return nl ? String(v).replace('.', ',') : String(v);
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s) && Kit.number(s) === null) s = `'${s}`;
+      return /[";,\t\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+    };
+    return '\uFEFF' + rows.map((r) => r.map(cell).join(sep)).join('\r\n') + '\r\n';
+  },
+  // '1.234,5', '1,234.5', '12,4' and '1e-3' become numbers; anything else becomes null.
+  // One separator is read as the decimal sign, so '1.234' is 1.234.
+  number(s) {
+    s = String(s).trim().replace(/[\s\u00a0\u202f]/g, '');
+    if (/^[+-]?\d{1,3}(\.\d{3})+,\d+$/.test(s) || /^[+-]?\d{1,3}(\.\d{3}){2,}$/.test(s)) s = s.replaceAll('.', '').replace(',', '.');
+    else if (/^[+-]?\d{1,3}(,\d{3})+\.\d+$/.test(s) || /^[+-]?\d{1,3}(,\d{3}){2,}$/.test(s)) s = s.replaceAll(',', '');
+    else s = s.replace(',', '.');
+    return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s) ? Number(s) : null;
+  },
+  isNewer(a, b) { // is version a newer than version b?
+    const [x, y] = [a, b].map((v) => v.split('.').map(Number));
+    const i = x.findIndex((n, k) => n !== y[k]);
+    return i >= 0 && x[i] > y[i];
+  },
+};
+globalThis.Kit = Kit;
+
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+  // ---------- storage ----------
+  // All tools on svgbml.github.io share one storage, so every key starts with the name of the tool.
+  const recall = (key, fallback = null) => { try { return JSON.parse(localStorage.getItem(`${TOOL.id}:${key}`)) ?? fallback; } catch { return fallback; } };
+  const remember = (key, value) => { try { localStorage.setItem(`${TOOL.id}:${key}`, JSON.stringify(value)); return true; } catch { return false; } };
+
+  // ---------- language and theme ----------
+  let lang = recall('lang') || (navigator.language.startsWith('nl') ? 'nl' : 'en');
+  const all = (key) => TEXT[lang][key] ?? KIT_TEXT[lang][key];
+  const t = (key, vars = {}) => all(key).replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+  const num = (n, digits = 2) => (n === null ? '' : n.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-GB', { maximumFractionDigits: digits }));
+  const themes = ['system', 'light', 'dark'];
+  let theme = recall('theme', 'system');
+  function setTheme() {
+    if (theme === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
+    $('theme').value = theme;
+  }
+  function renderText() {
+    document.documentElement.lang = lang;
+    document.title = t('app');
+    document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
+    $('lang').textContent = t('other');
+    $('lang').lang = lang === 'nl' ? 'en' : 'nl';
+    $('limits').replaceChildren(...all('limits').map((x) => el('li', {}, x)));
+    $('network').textContent = [TOOL.connect.length ? t('networkOther', { hosts: TOOL.connect.map((u) => new URL(u).host).join(', ') }) : t('networkSealed'), t('networkUpdates'), t('versionNow', { v: TOOL.version })].join(' ');
+    $('theme').replaceChildren(...themes.map((x) => el('option', { value: x }, t('theme_' + x))));
+    setTheme();
+    renderFeedback();
+    renderUpdate();
+    render(); // in app.js
+  }
+
+  // ---------- files ----------
+  function download(name, content, type = 'text/csv') {
+    const a = el('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  // UTF-8, or the older Windows encoding that Excel and many instruments still write.
+  async function readText(file) {
+    const bytes = await file.arrayBuffer();
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
+  }
+  // Calls open(files) for the file button and for files dropped anywhere in the window.
+  function onFiles(open) {
+    let depth = 0;
+    const hint = (on) => { $('hint').hidden = !on; };
+    const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
+    $('files').onchange = async (e) => { const list = [...e.target.files]; e.target.value = ''; if (list.length) { seal(); await open(list); } };
+    addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; hint(true); });
+    addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; hint(false); } });
+    addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+    addEventListener('drop', async (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; hint(false); const list = [...e.dataTransfer.files]; if (list.length) { seal(); await open(list); } });
+  }
+
+  // ---------- feedback ----------
+  // Fills in a new issue on GitHub. The person sees it there and sends it. Nothing from the person's files, answers or
+  // screen may go in here: only the name and version of the tool, the browser and the language.
+  function browserName(ua = navigator.userAgent) {
+    const [, name, v] = [['Edge', /Edg\w*\/(\d+)/], ['Opera', /OPR\/(\d+)/], ['Firefox', /(?:Firefox|FxiOS)\/(\d+)/], ['Chrome', /(?:Chrome|CriOS)\/(\d+)/], ['Safari', /Version\/(\d+).*Safari/]]
+      .map(([n, re]) => [re.test(ua), n, ua.match(re)?.[1]]).find(([ok]) => ok) ?? [];
+    const on = [['Android', /Android/], ['iPhone/iPad', /iPhone|iPad/], ['Windows', /Windows/], ['macOS', /Macintosh/], ['Linux', /Linux|CrOS/]].find(([, re]) => re.test(ua))?.[0];
+    return [name ? `${name} ${v}` : '?', on].filter(Boolean).join(', ');
+  }
+  function feedbackUrl() {
+    const facts = [`${TOOL.id} ${TOOL.version}`, browserName(), t('feedbackLang'), t(location.protocol === 'file:' ? 'feedbackFile' : 'feedbackWeb')];
+    const body = `${t('feedbackWhat')}\n\n\n\n${t('feedbackBefore')}\n\n\n\n${t('feedbackPublic')}\n\n---\n${facts.join('\n')}\n`;
+    return `https://github.com/svgbml/${TOOL.id}/issues/new?body=${encodeURIComponent(body)}`;
+  }
+  const feedbackBox = el('div', { id: 'feedback' }); // the kit makes this itself, so index.html needs nothing for it
+  function renderFeedback() {
+    feedbackBox.replaceChildren(el('h3', {}, t('feedbackTitle')), el('p', {}, t('feedbackText')),
+      el('p', {}, el('a', { href: feedbackUrl(), target: '_blank', rel: 'noreferrer' }, t('feedbackOpen'))));
+    if (!feedbackBox.isConnected) $('updates').before(feedbackBox);
+  }
+
+  // ---------- progress of practice tools ----------
+  // Puts a link after an element that opens the page with the results of all practice tools.
+  // parts: [[name nl, name en, right, total], ...] in whole numbers, counted since the results were last cleared.
+  // points: the numbers are points instead of questions. Call it each time the results are drawn; without results it hides.
+  // Leave out a total whose parts are in the list too, or answers count twice. The part after # is not sent to a server.
+  const bothNames = (key) => [TEXT.nl[key], TEXT.en[key]];
+  const progressBox = el('p', { id: 'progressLink' });
+  function showProgress(after, parts, points = false) {
+    const p = parts.filter((x) => x[3] > 0);
+    const code = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ v: 1, t: TOOL.id, k: points ? 'p' : 'n', p }))));
+    const href = `https://svgbml.github.io/#voortgang=${code.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+    progressBox.replaceChildren(el('a', { href, target: '_blank', rel: 'noreferrer' }, t('progressOpen')), ` ${t('progressText')}`);
+    progressBox.hidden = !p.length;
+    if (!progressBox.isConnected) after.after(progressBox);
+  }
+
+  // ---------- updates ----------
+  // The release workflow puts the newest program and latest.json on the branch "program".
+  // Only for the downloaded file: a page on the web is always the newest version.
+  const canUpdate = location.protocol === 'file:';
+  const source = `https://raw.githubusercontent.com/svgbml/${TOOL.id}/program/`;
+  const releases = `https://github.com/svgbml/${TOOL.id}/releases/latest`;
+  let updateState = null, newest = null, later = false, sealed = false; // newest: { version, bytes }, downloaded and checked
+  const get = async (name) => {
+    const r = await fetch(source + name, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error(r.status);
+    return r;
+  };
+  function renderUpdate() {
+    const vars = { v: newest?.version, now: TOOL.version };
+    $('update').hidden = !newest || later;
+    $('updateText').textContent = newest ? t(updateState === 'updateSaved' || updateState === 'updateWriteFail' ? updateState : 'updateNew', vars) : '';
+    $('updates').hidden = !canUpdate;
+    $('updateAuto').checked = recall('auto', true);
+    $('updateCheck').disabled = sealed || updateState === 'updateBusy';
+    $('updatePage').href = releases;
+    $('updateState').textContent = sealed && !newest ? t('updateSealed') : updateState ? t(updateState, vars) : '';
+  }
+  async function checkUpdate() {
+    updateState = 'updateBusy';
+    renderUpdate();
+    try {
+      const { version, sha256 } = await (await get('latest.json')).json();
+      if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('version');
+      remember('newest', version);
+      if (Kit.isNewer(version, TOOL.version)) {
+        const bytes = await (await get(`v${version}.html`)).arrayBuffer();
+        const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (hash !== sha256) throw new Error('incomplete download');
+        newest = { version, bytes };
+        later = false;
+        updateState = 'updateNew';
+      } else updateState = 'updateNone';
+    } catch { updateState = 'updateFail'; } // offline, no release yet, or an incomplete download
+    remember('checked', Date.now());
+    renderUpdate();
+  }
+  // Chrome and Edge can replace the program itself; other browsers save the new file as a download.
+  async function installUpdate() {
+    const { version, bytes } = newest;
+    if (!globalThis.showSaveFilePicker) {
+      download(TOOL.file, bytes, 'text/html');
+      updateState = 'updateSaved';
+      return renderUpdate();
+    }
+    try {
+      const own = decodeURIComponent(location.pathname.split('/').pop()) || TOOL.file;
+      const handle = await showSaveFilePicker({ id: 'program', startIn: 'downloads', suggestedName: own, types: [{ accept: { 'text/html': ['.html'] } }] });
+      const out = await handle.createWritable();
+      await out.write(bytes);
+      await out.close();
+      remember('installed', version);
+      location.reload(); // the same file, now with the new version in it
+    } catch (e) {
+      if (e.name === 'AbortError') return; // the person closed the window
+      updateState = 'updateWriteFail';
+      renderUpdate();
+    }
+  }
+  // After this the browser refuses every connection until the page is loaded again.
+  // onFiles calls it; call it yourself when private data comes in another way, such as typing or pasting.
+  function seal() {
+    if (sealed || TOOL.connect.length) return;
+    sealed = true;
+    document.head.append(el('meta', { httpEquiv: 'Content-Security-Policy', content: "connect-src 'none'" }));
+    renderUpdate();
+  }
+
+  // ---------- start ----------
+  // app.js calls this once, after it has defined render().
+  function start() {
+    $('lang').onclick = () => { lang = lang === 'nl' ? 'en' : 'nl'; remember('lang', lang); renderText(); };
+    $('theme').onchange = () => { theme = $('theme').value; remember('theme', theme); setTheme(); };
+    $('help').onclick = () => $('about').showModal();
+    $('clear').onclick = () => location.reload(); // empties everything and allows the update check again
+    $('updateCheck').onclick = checkUpdate;
+    $('updateInstall').onclick = installUpdate;
+    $('updateLater').onclick = () => { later = true; renderUpdate(); };
+    $('updateAuto').onchange = () => remember('auto', $('updateAuto').checked);
+    renderText();
+    const installed = recall('installed'); // set just before the restart after an update
+    if (installed) {
+      remember('installed', null);
+      $('status').textContent = installed === TOOL.version ? t('updateDone', { v: installed }) : t('updateElsewhere', { v: installed });
+      if (installed !== TOOL.version) return;
+    }
+    const known = recall('newest') || TOOL.version;
+    if (canUpdate && recall('auto', true) && (Date.now() - recall('checked', 0) > 864e5 || Kit.isNewer(known, TOOL.version))) checkUpdate();
+  }
+  Object.assign(globalThis, { $, el, recall, remember, t, num, download, readText, onFiles, seal, start, showProgress, bothNames });
+  Object.defineProperty(globalThis, 'lang', { get: () => lang });
+}
+</script>
+<script>
+'use strict';
+// Makes invented fingerprints and reads the answer key from the clean print, before any wear is added.
+// Positions are in units: 320 by 416 for a whole print, 17.4 units per millimetre (ridges are about 0.46 mm apart).
+//  1. A core and delta position give the ridge direction everywhere (Sherlock and Monro, 1993).
+//  2. Repeated filtering along that direction grows ridges out of noise (as in SFinGe, Cappelli, Maio and Maltoni).
+//  3. The clean ridges are thinned to lines of one pixel; line ends and splits are the minutiae.
+//  4. An impression of that finger gets its own stretch, pressure, wear and background.
+const Print = (() => {
+  const W = 320, H = 416, MM = 17.4, N = W * H, R = 7;
+
+  // ---------- numbers that look random but follow from a code ----------
+  function random(seed) {
+    let a = 2166136261;
+    for (const c of String(seed)) a = Math.imul(a ^ c.charCodeAt(0), 16777619);
+    const next = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    next(); next();
+    return Object.assign(next, { between: (lo, hi) => lo + (hi - lo) * next(), pick: (list) => list[Math.floor(next() * list.length)], sign: () => (next() < 0.5 ? -1 : 1) });
+  }
+  // Smooth noise between about -1 and 1; `size` is the distance between the bumps. The grid is turned, so that it does not show.
+  function noise(rnd, size) {
+    const g = Float32Array.from({ length: 65536 }, () => rnd() * 2 - 1), turn = rnd() * Math.PI, c = Math.cos(turn) / size, s = Math.sin(turn) / size;
+    return (x, y) => {
+      const u = x * c + y * s + 512, v = y * c - x * s + 512, i = Math.floor(u), j = Math.floor(v);
+      let a = u - i, b = v - j;
+      a *= a * (3 - 2 * a); b *= b * (3 - 2 * b);
+      const top = (j & 255) << 8, low = ((j + 1) & 255) << 8, l = i & 255, r = (i + 1) & 255;
+      return (g[top + l] * (1 - a) + g[top + r] * a) * (1 - b) + (g[low + l] * (1 - a) + g[low + r] * a) * b;
+    };
+  }
+
+  // ---------- 1. ridge direction ----------
+  const PATTERNS = ['arch', 'tented', 'left', 'right', 'whorl', 'double'];
+  // Core and delta positions. left/right: the side to which the loop opens, seen on the print.
+  function shape(pattern, rnd) {
+    const x = W / 2 + rnd.between(-10, 10), y = rnd.between(165, 190), b = rnd.between;
+    if (pattern === 'arch') return { cores: [], deltas: [], rise: b(0.5, 0.95), x, y: b(235, 270) };
+    if (pattern === 'tented') return { cores: [[x, y + 20]], deltas: [[x + b(-3, 3), y + b(75, 95)]], x };
+    if (pattern === 'left' || pattern === 'right') {
+      const side = pattern === 'right' ? -1 : 1; // the delta lies opposite to the opening
+      return { cores: [[x, y]], deltas: [[x + side * b(68, 100), y + b(85, 120)]], x };
+    }
+    if (pattern === 'whorl') {
+      const gap = b(14, 34), lean = b(-6, 6);
+      return { cores: [[x - lean, y], [x + lean, y + gap]], deltas: [[x - b(88, 112), y + b(85, 115)], [x + b(88, 112), y + b(85, 115)]], x };
+    }
+    const s = rnd.sign(), off = b(4, 12) * s; // double loop: the ridges between the two cores form an S
+    return { twist: s * b(1.1, 1.4), cores: [[x - off, y - 6], [x + off, y + b(46, 60)]], deltas: [[x - b(92, 112), y + b(95, 125)], [x + b(92, 112), y + b(95, 125)]], x };
+  }
+  function direction(s) {
+    const field = new Float32Array(N), middle = s.y ?? s.cores[0][1];
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+      let a = 0;
+      const u = (x - s.x) / (W / 2);
+      if (!s.cores.length) {
+        const v = (y - s.y) / 130; // the hill is highest in the middle and flattens out downwards
+        a = -Math.atan(s.rise * 1.5 * Math.sin(Math.max(-1, Math.min(1, u * 1.05)) * Math.PI) * Math.exp(-v * v * (v > 0 ? 1.6 : 0.5)));
+      }
+      for (const [cx, cy] of s.cores) a += Math.atan2(cy - y, x - cx) / 2;
+      for (const [dx, dy] of s.deltas) a -= Math.atan2(dy - y, x - dx) / 2;
+      if (s.twist) {
+        const [[ax, ay], [bx, by]] = s.cores, far = Math.hypot(ax - bx, ay - by);
+        a += s.twist * Math.exp(-((x - (ax + bx) / 2) ** 2 + (y - (ay + by) / 2) ** 2) / (0.9 * far * far));
+      }
+      const up = Math.max(0, Math.min(1, (middle + 40 - y) / 150));
+      a -= 0.75 * u * up; // the ridges at the tip follow the round fingertip
+      field[i] = a; // anticlockwise from the horizontal, in radians; a and a + pi are the same direction
+    }
+    return field;
+  }
+
+  // ---------- 2. ridges ----------
+  const SPOTS = 45, DIRS = 36, PERIODS = [7.2, 7.7, 8.2, 8.7, 9.2];
+  let bank = null;
+  function filters() {
+    if (bank) return bank;
+    bank = [];
+    for (const period of PERIODS) for (let d = 0; d < DIRS; d++) {
+      const a = (d * Math.PI) / DIRS, k = new Float32Array((2 * R + 1) ** 2), sigma = 3.3;
+      let sum = 0, weight = 0, i = 0;
+      const g = new Float32Array(k.length);
+      for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++, i++) {
+        const across = x * Math.sin(a) + y * Math.cos(a);
+        g[i] = Math.exp(-(x * x + y * y) / (2 * sigma * sigma));
+        k[i] = g[i] * Math.cos((2 * Math.PI * across) / period);
+        sum += k[i]; weight += g[i];
+      }
+      let size = 0;
+      for (i = 0; i < k.length; i++) { k[i] -= (g[i] * sum) / weight; size += Math.abs(k[i]); }
+      for (i = 0; i < k.length; i++) k[i] /= size;
+      bank.push(k);
+    }
+    return bank;
+  }
+  function* grow(field, rnd, rounds) {
+    const F = filters(), wide = noise(rnd, 90), which = new Uint8Array(N);
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+      const d = ((Math.round((field[i] * DIRS) / Math.PI) % DIRS) + DIRS) % DIRS;
+      const p = Math.max(0, Math.min(4, Math.round(1.7 + wide(x, y) * 1.6 + (y > 270 ? (y - 270) / 80 : 0))));
+      which[i] = p * DIRS + d;
+    }
+    // Ridges spread from a few spots. The more spots, the more places where two fronts do not fit: those become minutiae.
+    let img = new Float32Array(N), out = new Float32Array(N);
+    for (let n = 0; n < SPOTS; n++) {
+      const x = Math.floor(rnd.between(10, W - 14)), y = Math.floor(rnd.between(10, H - 14));
+      for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) img[(y + b) * W + x + a] = rnd() * 2 - 1;
+    }
+    const side = 2 * R + 1, B = 16, cols = W / B, rows = H / B;
+    let moved = new Uint8Array(cols * rows).fill(1);
+    for (let round = 0; round < rounds; round++) {
+      const next = new Uint8Array(cols * rows); // blocks where something still changes; the rest is skipped
+      let busy = 0;
+      for (let by = 0; by < rows; by++) {
+        if (by % 7 === 6) yield (round + by / rows) / rounds; // short steps, so that the page stays responsive
+        for (let bx = 0; bx < cols; bx++) {
+        let near = 0;
+        for (let v = Math.max(0, by - 1); v <= Math.min(rows - 1, by + 1); v++) for (let u = Math.max(0, bx - 1); u <= Math.min(cols - 1, bx + 1); u++) near |= moved[v * cols + u];
+        let most = 0;
+        for (let y = by * B; y < by * B + B; y++) for (let x = bx * B, i = y * W + x; x < bx * B + B; x++, i++) {
+          if (!near) { out[i] = img[i]; continue; }
+          const k = F[which[i]];
+          let v = 0;
+          if (x >= R && y >= R && x < W - R && y < H - R) {
+            for (let b = 0, q = 0, o = i - R * W - R; b < side; b++, o += W) for (let a = 0; a < side; a++, q++) v += k[q] * img[o + a];
+          } else {
+            for (let b = -R, q = 0; b <= R; b++) for (let a = -R; a <= R; a++, q++) {
+              const xx = x + a, yy = y + b;
+              if (xx >= 0 && yy >= 0 && xx < W && yy < H) v += k[q] * img[yy * W + xx];
+            }
+          }
+          out[i] = Math.tanh(v * 6);
+          most = Math.max(most, Math.abs(out[i] - img[i]));
+        }
+        if (most > 0.03) { next[by * cols + bx] = 1; busy++; }
+        }
+      }
+      [img, out] = [out, img];
+      moved = next;
+      if (!busy) break;
+      yield (round + 1) / rounds;
+    }
+    return img;
+  }
+
+  // ---------- 3. answer key ----------
+  // Zhang and Suen (1984): peel the ridges until lines of one pixel remain.
+  const AROUND = [-W, -W + 1, 1, W + 1, W, W - 1, -1, -W - 1];
+  function thin(img) {
+    const b = new Uint8Array(N);
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) b[y * W + x] = img[y * W + x] > 0 ? 1 : 0;
+    for (let changed = true; changed;) {
+      changed = false;
+      for (const step of [0, 1]) {
+        const drop = [];
+        for (let i = W + 1; i < N - W - 1; i++) {
+          if (!b[i]) continue;
+          const p = AROUND.map((o) => b[i + o]), n = p.reduce((s, v) => s + v, 0);
+          if (n < 2 || n > 6) continue;
+          let turns = 0;
+          for (let k = 0; k < 8; k++) if (!p[k] && p[(k + 1) % 8]) turns++;
+          if (turns !== 1) continue;
+          if (step ? p[0] * p[2] * p[6] || p[0] * p[4] * p[6] : p[0] * p[2] * p[4] || p[2] * p[4] * p[6]) continue;
+          drop.push(i);
+        }
+        for (const i of drop) b[i] = 0;
+        if (drop.length) changed = true;
+      }
+    }
+    // Remove the inner pixel of a corner: its two neighbours already touch.
+    for (let i = W + 1; i < N - W - 1; i++) {
+      if (!b[i]) continue;
+      for (let k = 0; k < 8; k += 2) {
+        const at = (n) => b[i + AROUND[(k + n) % 8]];
+        if (at(0) && at(2) && !at(4) && !at(5) && !at(6)) { b[i] = 0; break; }
+      }
+    }
+    return b;
+  }
+  const crossings = (p) => { let n = 0; for (let k = 0; k < 8; k++) if (!p[k] && p[(k + 1) % 8]) n++; return n; };
+  function minutiae(img) {
+    const line = thin(img), list = [];
+    // Thinning can leave a short hair on the side of a ridge: a branch of a few pixels with a free end.
+    for (let i = W + 1; i < N - W - 1; i++) {
+      if (!line[i] || crossings(AROUND.map((o) => line[i + o])) !== 1) continue;
+      const path = [i];
+      let at = i, from = -1, hit = false;
+      while (path.length < 6) {
+        const next = AROUND.map((o) => at + o).filter((j) => line[j] && j !== from && !path.includes(j));
+        if (next.length !== 1) { hit = next.length > 1; break; }
+        from = at; at = next[0];
+        if (crossings(AROUND.map((o) => line[at + o])) > 2) { hit = true; break; }
+        path.push(at);
+      }
+      if (hit) { for (const j of path) line[j] = 0; list.push({ x: i % W, y: (i / W) | 0, type: 'end', close: true }); }
+    }
+    for (let y = 3; y < H - 3; y++) for (let x = 3; x < W - 3; x++) {
+      const i = y * W + x;
+      if (!line[i]) continue;
+      const c = crossings(AROUND.map((o) => line[i + o]));
+      if (c !== 1 && c < 3) continue;
+      const type = c === 1 ? 'end' : 'split';
+      if (!list.some((m) => m.type === type && Math.hypot(m.x - x, m.y - y) < 3)) list.push({ x, y, type });
+    }
+    // Two points within one ridge distance form a dot, a short bridge or a tiny gap. Those are not scored.
+    for (const m of list) m.close ||= list.some((o) => o !== m && Math.hypot(m.x - o.x, m.y - o.y) < 8);
+    return { list, line };
+  }
+
+  // ---------- a finger ----------
+  function sample(img, x, y) { // smooth value between the pixels (Catmull-Rom)
+    x = Math.max(1, Math.min(W - 3, x)); y = Math.max(1, Math.min(H - 3, y));
+    const i = x | 0, j = y | 0, a = x - i, b = y - j;
+    const w = (t) => [((2 - t) * t - 1) * t / 2, ((3 * t - 5) * t * t + 2) / 2, ((4 - 3 * t) * t + 1) * t / 2, (t - 1) * t * t / 2];
+    const p = w(a), q = w(b);
+    let v = 0;
+    for (let n = 0, o = (j - 1) * W + i - 1; n < 4; n++, o += W) v += q[n] * (p[0] * img[o] + p[1] * img[o + 1] + p[2] * img[o + 2] + p[3] * img[o + 3]);
+    return v;
+  }
+  // Generator: yields the progress (0 to 1), returns the finger.
+  function* finger(pattern, seed, likeSeed = seed) {
+    const s = shape(pattern, random(`shape ${likeSeed}`)); // likeSeed: the same build as another finger, with other details
+    const img = yield* grow(direction(s), random(`ridges ${seed}`), 45);
+    const { list, line } = minutiae(img);
+    // Where a ridge splits, a groove ends, and the other way round. A point without its counterpart is doubtful and is not scored.
+    const grooves = minutiae(img.map((v) => -v)).list;
+    for (const m of list) m.close ||= !grooves.some((g) => g.type !== m.type && Math.hypot(g.x - m.x, g.y - m.y) < 9);
+    const rnd = random(`pores ${seed}`), pores = [];
+    for (let i = 0; i < N; i++) if (line[i] && rnd() < 0.11) pores.push([(i % W) + rnd() - 0.5, ((i / W) | 0) + rnd() - 0.5, rnd()]);
+    return { pattern, seed, img, minutiae: list, pores, cores: s.cores, deltas: s.deltas };
+  }
+  // Ridges between the core and the delta on the straight line between them; a ridge at either end does not count.
+  function ridgeCount(f, [ax, ay] = f.cores[0], [bx, by] = f.deltas[0]) {
+    const steps = Math.ceil(Math.hypot(bx - ax, by - ay) * 4);
+    const on = Array.from({ length: steps + 1 }, (_, k) => sample(f.img, ax + ((bx - ax) * k) / steps, ay + ((by - ay) * k) / steps) > 0);
+    let n = 0;
+    for (let k = 1; k <= steps; k++) if (on[k] && !on[k - 1]) n++;
+    return on[steps] ? n - 1 : n;
+  }
+  // ---------- 4. an impression ----------
+  // kind 'ink': a whole print from a card. kind 'mark': the part of a print that was found somewhere, with powder and background.
+  // level 1 to 3: more stretch, wear and background. centre and size: which part of the finger a mark shows. keep: places that never wear away.
+  const SCALE = 2.5; // image pixels per unit
+  function* impression(f, seed, { kind = 'ink', level = 1, centre = [160, 205], size = [140, 196], turn = 0, keep = [] }) {
+    const rnd = random(`impression ${seed}`), mark = kind === 'mark', hard = level - 1;
+    const stretch = [2.5, 4.5, 6.5][hard] * (mark ? 1.3 : 1), sx = noise(rnd, 120), sy = noise(rnd, 120);
+    const cos = Math.cos(turn), sin = Math.sin(turn), [cx, cy] = centre;
+    const toFinger = (x, y) => {
+      const u = x - W / 2, v = y - H / 2;
+      return [cx + u * cos - v * sin + stretch * sx(x, y), cy + u * sin + v * cos + stretch * sy(x, y)];
+    };
+    const toPrint = (x, y) => { // the reverse of toFinger, in a few rounds of correction
+      let px = W / 2 + (x - cx) * cos + (y - cy) * sin, py = H / 2 - (x - cx) * sin + (y - cy) * cos;
+      for (let k = 0; k < 8; k++) { const [a, b] = toFinger(px, py), dx = x - a, dy = y - b; px += dx * cos + dy * sin; py += dy * cos - dx * sin; }
+      return [px, py];
+    };
+    // Everything that belongs to the skin contact is given in finger positions.
+    const p1 = noise(rnd, 75), p2 = noise(rnd, 28), rim = noise(rnd, 34), g1 = noise(rnd, 46), g2 = noise(rnd, 17);
+    const gone = (x, y) => g1(x, y) + 0.35 * g2(x, y) - 1.5 * Math.max(0, ...keep.map(([a, b]) => 1 - Math.hypot(x - a, y - b) / 60));
+    const base = rnd.between(-0.12, 0.18), uneven = [0.24, 0.38, 0.46][hard];
+    const pressure = (x, y) => base + uneven * (p1(x, y) + 0.6 * p2(x, y));
+    const edge = (x, y) => { // 1 inside the contact area, 0 outside
+      const whole = Math.pow(Math.abs((x - W / 2) / 146), 2.5) + Math.pow(Math.abs((y - 206) / 202), 2.5);
+      const u = x - cx, v = y - cy, part = mark ? Math.hypot(u / size[0], v / size[1]) : 0;
+      return Math.max(0, Math.min(1, (1 - Math.max(whole, part) + (mark ? 0.2 : 0.06) * rim(x, y)) * (mark ? 6 : 14)));
+    };
+    const loss = [0, 0.1, 0.24][hard] + (mark ? 0.06 : 0);
+    const contact = (x, y) => edge(x, y) * (loss ? Math.max(0, Math.min(1, 1 - (gone(x, y) - (0.92 - 2 * loss)) * 4)) : 1);
+    const creases = Array.from({ length: hard ? Math.floor(rnd.between(0, 2 + hard)) : 0 }, () => {
+      const a = rnd.between(-0.6, 0.6) + (rnd() < 0.3 ? 1.2 : 0), x = rnd.between(80, 240), y = rnd.between(110, 340);
+      return { x, y, c: Math.cos(a), s: Math.sin(a), half: rnd.between(28, 70), wide: rnd.between(1.1, 2), bend: rnd.between(-0.004, 0.004) };
+    });
+    const crease = (x, y) => { // distance to the nearest crease, in widths of that crease
+      let d = 9;
+      for (const c of creases) {
+        const u = (x - c.x) * c.c + (y - c.y) * c.s, v = (y - c.y) * c.c - (x - c.x) * c.s + c.bend * u * u;
+        const t = Math.abs(u) / c.half;
+        if (t < 1) d = Math.min(d, Math.abs(v) / (c.wide * Math.sqrt(1 - t * t) + 0.01));
+      }
+      return d;
+    };
+
+    // Pixels.
+    const w = W * SCALE, h = H * SCALE, gray = new Uint8ClampedArray(w * h);
+    const fine = noise(rnd, 1.6), coarse = noise(rnd, 5), cloud = noise(rnd, 60), grainy = [0.4, 0.8, 1.1][hard] + (mark ? 0.3 : 0);
+    const back = mark ? rnd.pick(['none', 'lines', 'grain', 'dots']) : 'none', ba = rnd.between(0, Math.PI), bc = Math.cos(ba), bs = Math.sin(ba);
+    const strong = mark ? [0.1, 0.18, 0.28][hard] : 0;
+    for (let j = 0, i = 0; j < h; j++) {
+      if (j % 40 === 0) yield j / h;
+      for (let k = 0; k < w; k++, i++) {
+        const x = k / SCALE, y = j / SCALE, [fx, fy] = toFinger(x, y);
+        const grain = fine(x, y), rough = coarse(x, y);
+        let ink = 0;
+        if (fx > 1 && fy > 1 && fx < W - 2 && fy < H - 2) {
+          const c = contact(fx, fy);
+          if (c > 0) {
+            const v = sample(f.img, fx, fy) + pressure(fx, fy) + grainy * (0.55 * grain + 0.45 * rough);
+            ink = c / (1 + Math.exp(-5 * v));
+            if (creases.length) { const d = crease(fx, fy); if (d < 1.4) ink *= d < 1 ? 0.06 : (d - 1) * 2.5; }
+          }
+        }
+        let behind = 0;
+        if (mark) {
+          const u = x * bc + y * bs, v = y * bc - x * bs;
+          if (back === 'lines') behind = Math.max(0, Math.sin(u * 0.42)) ** 3;
+          else if (back === 'grain') behind = Math.max(0, Math.sin(u * 0.5 + 3 * cloud(x, y) + Math.sin(v * 0.02))) ** 2 * (0.5 + 0.5 * rough);
+          else if (back === 'dots') behind = Math.max(0, Math.sin(u * 0.7) * Math.sin(v * 0.7)) ** 2;
+          behind = strong * (behind + 0.7 * Math.max(0, grain + 0.3) + 0.5 * (cloud(x, y) + 0.6));
+        }
+        gray[i] = 255 * (1 - Math.min(1, ink * (mark ? 0.86 : 0.94) + behind * (1 - 0.5 * ink) + 0.03 * rough));
+      }
+    }
+    // Pores: small light holes in the ridges, in the same place in every impression of this finger.
+    for (const [x, y, r] of f.pores) {
+      if (contact(x, y) < 0.9 || (level > 1 && rnd() < 0.35 * level - 0.1)) continue;
+      const [px, py] = toPrint(x, y), a = Math.round(px * SCALE), b = Math.round(py * SCALE), wide = 1.7 + r;
+      for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) {
+        const i = (b + v) * w + a + u, d = Math.hypot(u, v) / wide;
+        if (d < 1 && a + u >= 0 && a + u < w && b + v >= 0 && b + v < h) gray[i] += (225 - gray[i]) * (1 - d) * (mark ? 0.5 : 0.85);
+      }
+    }
+
+    // The key for this impression. Pressure can close a gap or open a split, so read the minutiae once more with the pressure included.
+    const pressed = new Float32Array(N);
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) pressed[i] = f.img[i] + pressure(x, y);
+    const seen = minutiae(pressed).list;
+    const readable = (x, y) => x > 12 && y > 12 && x < W - 12 && y < H - 12 && contact(x, y) > 0.85 && crease(x, y) > 3.5 && Math.abs(pressure(x, y)) < 0.6
+      && [[9, 0], [-9, 0], [0, 9], [0, -9]].every(([a, b]) => contact(x + a, y + b) > 0.6);
+    const near = (m, list) => list.filter((o) => Math.hypot(o.x - m.x, o.y - m.y) < 7);
+    const place = (m, more) => { const [x, y] = toPrint(m.x, m.y); return { x, y, type: m.type, fx: m.x, fy: m.y, ...more }; };
+    const key = f.minutiae.map((m) => {
+      const same = near(m, seen);
+      // sure: scored. either: scored, but both types are right. Not sure: neither missed nor wrong.
+      return place(m, { sure: !m.close && readable(m.x, m.y) && same.length > 0, either: !same.some((o) => o.type === m.type) });
+    });
+    for (const m of seen) if (!near(m, f.minutiae).length) key.push(place(m, { sure: false, either: true }));
+    return { gray, w, h, key, toFinger, toPrint, kind, visible: (x, y) => contact(...toFinger(x, y)) > 0.5 };
+  }
+
+  const run = (gen) => { let r; do r = gen.next(); while (!r.done); return r.value; };
+  return { W, H, MM, SCALE, PATTERNS, impression, random, noise, sample, finger, ridgeCount, minutiae, run };
+})();
+globalThis.Print = Print;
+</script>
+<script>
+'use strict';
+// Turns a code such as M2-4821 into an exercise, and scores the answers. No screen in here.
+// P = pattern, M = minutiae, V = comparison; then the level (1 to 3) and a number of four digits.
+const Exercise = (() => {
+  const { W, H } = Print;
+  const NEAR = 8;  // a mark counts when it is within one ridge distance (0.46 mm) of the minutia
+  const PAIR = 10; // a pair counts within a little more, because both clicks can be off
+  const FEW = 8;   // our own choice: below this number of points a mark is called poor. It is not a legal or police limit.
+
+  function parse(text) {
+    const m = /^\s*([PMV])\s*([1-3])\s*-?\s*(\d{4})\s*$/i.exec(text);
+    return m && { mode: m[1].toUpperCase(), level: Number(m[2]), code: `${m[1].toUpperCase()}${m[2]}-${m[3]}` };
+  }
+  const newCode = (mode, level) => `${mode}${level}-${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`;
+
+  function* build(code) {
+    const { mode, level } = parse(code), rnd = Print.random(`exercise ${code}`);
+    if (mode === 'P') {
+      const pattern = rnd.pick(Print.PATTERNS), hand = rnd.pick(['left', 'right']);
+      const f = yield* Print.finger(pattern, code);
+      const print = yield* Print.impression(f, code, { level, turn: rnd.between(-0.09, 0.09) * level, keep: [...f.cores, ...f.deltas, ...f.cores.flatMap((c) => f.deltas.map((d) => [(c[0] + d[0]) / 2, (c[1] + d[1]) / 2]))] });
+      const at = (p) => print.toPrint(...p);
+      const loop = pattern === 'left' || pattern === 'right';
+      return { code, mode, level, print, pattern, hand, cores: f.cores.map(at), deltas: f.deltas.map(at),
+        side: loop ? (pattern === hand ? 'ulnar' : 'radial') : null, count: loop ? Print.ridgeCount(f) : null,
+        line: loop ? Array.from({ length: 21 }, (_, k) => at(f.cores[0].map((c, n) => c + ((f.deltas[0][n] - c) * k) / 20))) : null };
+    }
+    if (mode === 'M') {
+      const f = yield* Print.finger(rnd.pick(Print.PATTERNS), code);
+      const centre = [rnd.between(125, 195), rnd.between(150, 270)];
+      const print = yield* Print.impression(f, code, level === 3 ? { kind: 'mark', level: 2, centre, size: [95, 120], turn: rnd.between(-0.3, 0.3) } : { level, turn: rnd.between(-0.1, 0.1) });
+      // The frame to search: the place with a good number of clear minutiae and few doubtful ones.
+      const side = [105, 125, 125][level - 1];
+      let box = null, best = -Infinity;
+      for (let n = 0; n < 60; n++) {
+        const x = rnd.between(30, W - 30 - side), y = rnd.between(40, H - 60 - side), b = { x, y, side };
+        const inside = print.key.filter((m) => within(b, m)), sure = inside.filter((m) => m.sure).length;
+        const corners = [[0, 0], [side, 0], [0, side], [side, side], [side / 2, side / 2]].filter(([u, v]) => print.visible(x + u, y + v)).length;
+        const value = -Math.abs(sure - (level === 1 ? 8 : 11)) - 1.2 * (inside.length - sure) + 2 * corners;
+        if (value > best) { best = value; box = b; }
+      }
+      return { code, mode, level, print, box };
+    }
+    // Comparison: a mark and a reference print, from the same finger or from another finger with the same pattern and build.
+    const pattern = rnd.pick(Print.PATTERNS), same = rnd() < 0.5;
+    const finger = yield* part(Print.finger(pattern, code), 0, same ? 0.8 : 0.42);
+    const other = same ? finger : yield* part(Print.finger(pattern, `${code} other`, code), 0.42, 0.84);
+    const [cx, cy] = finger.cores[0] ?? [160, 200], wide = [rnd.between(82, 95), rnd.between(66, 84), rnd.between(40, 74)][level - 1];
+    const mark = yield* Print.impression(finger, `${code} mark`, { kind: 'mark', level, centre: [cx + rnd.between(-35, 35), cy + rnd.between(0, 60)], size: [wide, wide * rnd.between(1.1, 1.35)], turn: rnd.between(-0.18, 0.18) * level });
+    const print = yield* Print.impression(other, `${code} print`, { level: Math.min(level, 2), turn: rnd.between(-0.06, 0.06) });
+    const usable = mark.key.filter((m) => m.sure);
+    // The points that can be seen in both.
+    const shared = same ? usable.map((m) => { const r = print.key.find((o) => o.sure && o.fx === m.fx && o.fy === m.fy); return r && { mark: m, print: r }; }).filter(Boolean) : [];
+    return { code, mode, level, print, mark, same, shared, usable: usable.length };
+  }
+  function* part(gen, from, to) { let r; while (!(r = gen.next()).done) yield from + (to - from) * r.value; return r.value; }
+  const within = (b, m) => m.x >= b.x && m.y >= b.y && m.x <= b.x + b.side && m.y <= b.y + b.side;
+
+  // Pairs every mark with at most one minutia, nearest first.
+  function scoreMinutiae(ex, marks) {
+    const pairs = [];
+    marks.forEach((a, i) => ex.print.key.forEach((m, j) => { const d = Math.hypot(a.x - m.x, a.y - m.y); if (d <= NEAR) pairs.push([m.sure ? d : d + NEAR, i, j]); }));
+    pairs.sort((a, b) => a[0] - b[0]);
+    const byMark = new Map(), byKey = new Map();
+    for (const [, i, j] of pairs) if (!byMark.has(i) && !byKey.has(j)) { byMark.set(i, j); byKey.set(j, i); }
+    const judged = marks.map((a, i) => {
+      const m = ex.print.key[byMark.get(i)];
+      return { ...a, m, verdict: !m ? 'extra' : !m.sure ? 'unscored' : m.either || m.type === a.type ? 'found' : 'type' };
+    });
+    const missed = ex.print.key.filter((m, j) => m.sure && within(ex.box, m) && !byKey.has(j));
+    const n = (v) => judged.filter((a) => a.verdict === v).length;
+    return { judged, missed, found: n('found'), type: n('type'), extra: n('extra'), unscored: n('unscored'), total: n('found') + n('type') + missed.length };
+  }
+  function scorePairs(ex, pairs) {
+    return pairs.map((p) => {
+      if (!ex.same) return { ...p, right: false, target: null };
+      const target = ex.print.toPrint(...ex.mark.toFinger(p.a.x, p.a.y));
+      const minutia = ex.mark.key.some((m) => Math.hypot(m.x - p.a.x, m.y - p.a.y) <= PAIR);
+      return { ...p, target, minutia, right: Math.hypot(target[0] - p.b.x, target[1] - p.b.y) <= PAIR };
+    });
+  }
+  // 'right', 'careful' (not wrong, but the mark allowed more), 'thin' (true, but on few points) or 'wrong'.
+  function scoreConclusion(ex, answer) {
+    if (answer === 'same') return !ex.same ? 'wrong' : ex.shared.length < FEW ? 'thin' : 'right';
+    if (answer === 'different') return ex.same ? 'wrong' : ex.usable < FEW ? 'thin' : 'right';
+    return (ex.same ? ex.shared.length : ex.usable) < FEW ? 'right' : 'careful';
+  }
+  return { NEAR, PAIR, FEW, parse, newCode, build, within, scoreMinutiae, scorePairs, scoreConclusion };
+})();
+globalThis.Exercise = Exercise;
+</script>
+<script>
+'use strict';
+// Rounds against the clock: a fixed number of exercises of one kind and level, so that rounds can be compared. No screen in here.
+const Round = (() => {
+  const SIZE = { P: 10, M: 3, V: 4 };
+  const mean = (list) => list.reduce((s, v) => s + v, 0) / list.length;
+  // Share of an exercise that was right, 0 to 1. A false point counts against the minutiae that were found.
+  const share = { P: (ex, a) => Number(a.pattern === ex.pattern), M: (ex, a) => a.score.found / Math.max(1, a.score.total + a.score.extra), V: (ex, a) => Number(a.score.verdict === 'right') };
+  // Runs only while an exercise is open and visible, not while a print is made or an answer is explained.
+  function clock(now = () => performance.now()) {
+    let sum = 0, since = null;
+    const read = () => sum + (since === null ? 0 : now() - since);
+    return { read, start() { sum = 0; since = now(); }, pause() { sum = read(); since = null; }, resume() { since ??= now(); } };
+  }
+  const total = (mode, level, done, at = Date.now()) => ({ at, mode, level, score: mean(done.map((d) => d.score)), ms: Math.round(mean(done.map((d) => d.ms))) });
+  const pick = (rounds, mode, level) => rounds.filter((r) => r.mode === mode && r.level === level).sort((a, b) => a.at - b.at);
+  // Axis from 0 to just above the highest value, in steps that read well as seconds or minutes.
+  function axis(highest) {
+    const step = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1200, 3600].find((s) => highest / s <= 4) ?? Math.ceil(highest / 14400) * 3600;
+    return Array.from({ length: Math.max(1, Math.ceil(highest / step)) + 1 }, (_, k) => k * step);
+  }
+  return { SIZE, share, clock, total, pick, axis };
+})();
+globalThis.Round = Round;
+</script>
+<script>
+'use strict';
+// Both languages need the same keys; test.js checks that.
+{
+const politie = 'https://politie.nl/binaries/content/assets/politie/onderwerpen/cold-cases/dact-fol-hl-vakbijlage-dactyloscopisch-onderzoek-sporen-juli-2024.pdf';
+const nist = 'https://tsapps.nist.gov/trainingtool/FundamentalAFISSearching/PatternClassification.html', glossary = 'https://tsapps.nist.gov/trainingtool/ResourcesTab/Glossary.html', guide = 'https://tsapps.nist.gov/trainingtool/TrainingTool.html';
+globalThis.TEXT = {
+  nl: {
+    app: 'Vingerafdruk Oefenen', modeP: 'Patroon', modeM: 'Minutiae', modeV: 'Vergelijken',
+    level: 'Niveau', level_1: 'Duidelijk', level_2: 'Gemiddeld', level_3: 'Moeilijk', code: 'Code', openCode: 'Openen', next: 'Volgende oefening', busy: 'Vingerafdruk maken', badCode: 'Een code ziet eruit als M2-4821.',
+    print: 'Afdruk', mark: 'Spoor', reference: 'Referentieafdruk', zoomIn: 'Inzoomen', zoomOut: 'Uitzoomen', zoomAll: 'Hele afdruk tonen', whole: 'Heel',
+    core: 'kern', delta: 'delta', check: 'Controleren', right: 'Goed.',
+    askPattern: 'Welk patroon is dit?', p_arch: 'Boog', p_tented: 'Tentboog', p_left: 'Lus naar links', p_right: 'Lus naar rechts', p_whorl: 'Kring', p_double: 'Dubbele lus', patternWas: 'Het is: {p}.',
+    why_arch: 'De lijnen komen aan de ene kant binnen, golven in het midden omhoog en gaan er aan de andere kant uit. Er is geen kern en geen delta.',
+    why_tented: 'De lijnen gaan van kant naar kant, maar staan in het midden steil omhoog. De delta ligt recht onder de top.',
+    why_left: 'De lijnen keren om de kern en gaan er links onder weer uit. De delta ligt rechts.',
+    why_right: 'De lijnen keren om de kern en gaan er rechts onder weer uit. De delta ligt links.',
+    why_whorl: 'De lijnen gaan rond om het midden. Er zijn twee delta’s, aan elke kant één.',
+    why_double: 'Twee lussen draaien om elkaar heen, met een S ertussen. Er zijn twee kernen en twee delta’s.',
+    askSide: 'Ulnair of radiaal?', hand_left: 'Deze afdruk komt van de linkerhand.', hand_right: 'Deze afdruk komt van de rechterhand.', s_ulnar: 'Ulnair', s_radial: 'Radiaal',
+    sideWhy_ulnar: 'Ulnair: de lus opent naar de kant van de pink.', sideWhy_radial: 'Radiaal: de lus opent naar de kant van de duim.',
+    askCount: 'Hoeveel lijnen liggen tussen kern en delta?', countHow: 'Tel de papillairlijnen die de getekende lijn kruist. De kern en de delta zelf tellen niet mee.',
+    countRight: 'Goed, het zijn er {n}.', countNear: 'Het zijn er {n}. Eén verschil telt als goed.', countWrong: 'Het zijn er {n}.',
+    askMinutiae: 'Zet de minutiae in het kader', minutiaeHow: 'Klik op elke plek waar een papillairlijn eindigt of splitst. Klik nog een keer om een punt weg te halen. Slepen verschuift de afdruk.',
+    markAs: 'Volgende klik is een', m_end: 'Eindigende lijn', m_split: 'Splitsing', ends: 'Eindigende lijnen', splits: 'Splitsingen', outside: 'Dat punt ligt buiten het kader.',
+    foundOf: '{n} van de {total} minutiae goed', l_found: 'Goed gezet', l_type: 'Goede plek, ander type', l_missed: 'Gemist', l_extra: 'Hier is geen minutia', l_unscored: 'Onduidelijk, telt niet mee',
+    typeTip: 'Bij het andere type is de juiste vorm getekend. Volg de lijn: houdt hij op, of worden het er twee?', extraTip: 'Een poriegat, een plooi of een slecht afgedrukt stuk kan op een lijneinde lijken. Bij een plooi stoppen meerdere lijnen naast elkaar.', minutiaePass: 'De oefening telt als goed bij minstens 80% goed gezet en niet meer dan 20% onterechte punten.',
+    askPairs: 'Welke punten komen overeen?', pairsHow: 'Klik een punt aan in het spoor en daarna hetzelfde punt in de referentieafdruk. Begin bij het patroon en kijk dan naar de losse lijnen.',
+    nowPrint: 'Klik nu hetzelfde punt aan in de referentieafdruk.', nowMark: 'Klik nu hetzelfde punt aan in het spoor.', pairCount: 'Aantal paren: {n}', removePair: 'Verwijder paar',
+    askConclusion: 'Wat is je conclusie?', c_same: 'Individualisatie: zelfde bron', c_possible: 'Mogelijk van dezelfde bron', c_none: 'Geen overtuigende conclusie', c_different: 'Niet van dezelfde bron',
+    truthSame: 'Het spoor komt van deze vinger', truthDifferent: 'Het spoor komt van een andere vinger', youSaid: 'Jouw conclusie: {c}.',
+    v_right: 'Dat past bij dit spoor. Er zijn {n} bruikbare punten.', v_careful: 'Niet fout, wel voorzichtig: er zijn {n} bruikbare punten.', v_thin: 'De uitkomst klopt, maar er zijn maar {n} bruikbare punten. Dat is weinig om op te bouwen; dit programma noemt minder dan {few} weinig.', v_wrong: 'Dat klopt niet. Er zijn {n} bruikbare punten.',
+    pairsRight: '{n} van je {total} paren kloppen.', pairsFalse: 'Je zette {n} paren. Bij een andere vinger horen ze geen van alle bij elkaar.', seeShared: 'In beide afdrukken staan {n} dezelfde punten aangegeven.', seeDifferent: 'Beide vingers hebben hetzelfde patroon met kern en delta op bijna dezelfde plek. Het verschil zit in de minutiae.',
+    l_pair: 'Juist paar', l_badPair: 'Onjuist paar', l_shared: 'Punt dat in beide te zien is',
+    history: 'Voortgang', exercise: 'Oefening', startRound: 'Ronde op tijd starten ({n} oefeningen)', stopRound: 'Stoppen', roundStopped: 'Ronde gestopt. Deze ronde is niet bewaard.', roundCount: 'Oefening {i} van {n}', seeRound: 'Uitslag bekijken', roundDone: 'Ronde klaar: {score} goed, gemiddeld {time} per oefening.', roundBefore: 'Je vorige ronde: {score} goed, {time}.', notKept: 'Bewaren lukte niet, dus deze ronde komt niet in de grafiek.', noRounds: 'Voor deze oefening en dit niveau heb je nog geen ronde op tijd gedaan. Na de eerste ronde zie je hier hoeveel je goed had en hoe lang je erover deed.', chartScore: 'Goed per ronde', chartTime: 'Gemiddelde tijd per oefening', roundPoint: 'Ronde {i}, {date}: {score} goed, {time} per oefening', allRounds: 'Rondes', tRound: 'Ronde', tDate: 'Datum', tScore: 'Goed', tTime: 'Per oefening', clearSure: 'Zeker weten? Alles wissen',
+    controlsTitle: 'Bediening', controls: ['Slepen verschuift, het muiswiel of twee vingers zoomen.', 'Met het toetsenbord: ga met Tab naar de afdruk, beweeg met de pijltjes (Shift gaat sneller), zet een punt met Enter en zoom met + en −.', 'Dezelfde code geeft dezelfde oefening, ook op een andere computer. Zo kun je een oefening delen.'],
+    resultsTitle: 'Alle oefeningen samen', noResults: 'Nog geen oefeningen gemaakt.', ofTotal: '{n} van {total} goed', r_pattern: 'Patroon, totaal', r_side: 'Ulnair of radiaal', r_count: 'Lijnen tellen', r_minutiae: 'Minutiae', r_conclusion: 'Conclusie bij vergelijken', r_falseMatch: 'Onterecht zelfde bron', r_falseExclusion: 'Onterecht uitgesloten', clear: 'Alle resultaten wissen',
+    limits: ['Alle vingerafdrukken zijn door dit programma gemaakt. Ze horen bij niemand.', 'Dit is oefenmateriaal, geen opleiding tot dactyloscoop. Gebruik het niet voor zaken.',
+      'Bij een ronde op tijd loopt de klok alleen zolang de oefening open staat. Bij minutiae is de score: goed gezette punten, gedeeld door alle minutiae plus de onterechte punten.', 'De patronen komen even vaak voor. Bij echte vingers is dat niet zo.', 'De kring met centrale zak en samengestelde patronen zitten er niet in.', 'Een punt telt binnen 0,46 mm van de minutia. Punten die in de afdruk onduidelijk zijn, tellen niet mee.',
+      'De politie noemt in haar vakbijlage geen vast aantal punten voor individualisatie. De grens van 8 bruikbare punten is een keuze van dit programma.', 'De politie kent acht mogelijke conclusies; hier oefen je er vier. In een echt onderzoek herhaalt een tweede deskundige het hele onderzoek zonder de eerste conclusie te kennen.'],
+    sourcesTitle: 'Bronnen', sources: [['Politie: vakbijlage Dactyloscopisch onderzoek sporen (conclusies, werkwijze, termen)', politie], ['NIST: patronen herkennen', nist], ['NIST: begrippenlijst', glossary], ['NIST: uitleg over het markeren van sporen', guide]],
+    networkSealed: 'Alles gebeurt op je eigen apparaat.',
+  },
+  en: {
+    app: 'Fingerprint Practice', modeP: 'Pattern', modeM: 'Minutiae', modeV: 'Compare',
+    level: 'Level', level_1: 'Clear', level_2: 'Medium', level_3: 'Hard', code: 'Code', openCode: 'Open', next: 'Next exercise', busy: 'Making a fingerprint', badCode: 'A code looks like M2-4821.',
+    print: 'Print', mark: 'Mark', reference: 'Reference print', zoomIn: 'Zoom in', zoomOut: 'Zoom out', zoomAll: 'Show the whole print', whole: 'All',
+    core: 'core', delta: 'delta', check: 'Check', right: 'Correct.',
+    askPattern: 'Which pattern is this?', p_arch: 'Plain arch', p_tented: 'Tented arch', p_left: 'Left loop', p_right: 'Right loop', p_whorl: 'Whorl', p_double: 'Double loop', patternWas: 'It is: {p}.',
+    why_arch: 'The ridges enter on one side, rise like a wave in the middle and leave on the other side. There is no core and no delta.',
+    why_tented: 'The ridges run from side to side, but rise steeply in the middle. The delta lies straight below the top.',
+    why_left: 'The ridges turn around the core and leave at the lower left. The delta is on the right.',
+    why_right: 'The ridges turn around the core and leave at the lower right. The delta is on the left.',
+    why_whorl: 'The ridges go round the centre. There are two deltas, one on each side.',
+    why_double: 'Two loops turn around each other, with an S between them. There are two cores and two deltas.',
+    askSide: 'Ulnar or radial?', hand_left: 'This print is from the left hand.', hand_right: 'This print is from the right hand.', s_ulnar: 'Ulnar', s_radial: 'Radial',
+    sideWhy_ulnar: 'Ulnar: the loop opens towards the little finger.', sideWhy_radial: 'Radial: the loop opens towards the thumb.',
+    askCount: 'How many ridges lie between core and delta?', countHow: 'Count the ridges that the drawn line crosses. The core and the delta themselves do not count.',
+    countRight: 'Correct, there are {n}.', countNear: 'There are {n}. One off counts as correct.', countWrong: 'There are {n}.',
+    askMinutiae: 'Mark the minutiae in the frame', minutiaeHow: 'Click every place where a ridge ends or splits. Click again to remove a point. Dragging moves the print.',
+    markAs: 'The next click is a', m_end: 'Ridge ending', m_split: 'Bifurcation', ends: 'Ridge endings', splits: 'Bifurcations', outside: 'That point is outside the frame.',
+    foundOf: '{n} of {total} minutiae correct', l_found: 'Marked correctly', l_type: 'Right place, other type', l_missed: 'Missed', l_extra: 'No minutia here', l_unscored: 'Unclear, not scored',
+    typeTip: 'For the other type, the correct shape is drawn. Follow the ridge: does it stop, or does it become two?', extraTip: 'A pore, a crease or a badly printed patch can look like a ridge ending. At a crease, several ridges next to each other stop.', minutiaePass: 'The exercise counts as correct with at least 80% marked correctly and no more than 20% false points.',
+    askPairs: 'Which points correspond?', pairsHow: 'Click a point in the mark and then the same point in the reference print. Start with the pattern, then look at single ridges.',
+    nowPrint: 'Now click the same point in the reference print.', nowMark: 'Now click the same point in the mark.', pairCount: 'Number of pairs: {n}', removePair: 'Remove pair',
+    askConclusion: 'What do you conclude?', c_same: 'Identification: same source', c_possible: 'Possibly the same source', c_none: 'No convincing conclusion', c_different: 'Not the same source',
+    truthSame: 'The mark is from this finger', truthDifferent: 'The mark is from another finger', youSaid: 'Your conclusion: {c}.',
+    v_right: 'That fits this mark. There are {n} usable points.', v_careful: 'Not wrong, but cautious: there are {n} usable points.', v_thin: 'The outcome is correct, but there are only {n} usable points. That is little to build on; this program calls fewer than {few} little.', v_wrong: 'That is not correct. There are {n} usable points.',
+    pairsRight: '{n} of your {total} pairs are correct.', pairsFalse: 'You made {n} pairs. With another finger, none of them belong together.', seeShared: 'Both prints now show the {n} points they share.', seeDifferent: 'Both fingers have the same pattern, with core and delta in almost the same place. The difference is in the minutiae.',
+    l_pair: 'Correct pair', l_badPair: 'Incorrect pair', l_shared: 'Point visible in both',
+    history: 'Progress', exercise: 'Exercise', startRound: 'Start a timed round ({n} exercises)', stopRound: 'Stop', roundStopped: 'Round stopped. This round was not saved.', roundCount: 'Exercise {i} of {n}', seeRound: 'See the result', roundDone: 'Round finished: {score} correct, {time} per exercise on average.', roundBefore: 'Your previous round: {score} correct, {time}.', notKept: 'Saving failed, so this round will not be in the chart.', noRounds: 'You have not done a timed round for this exercise and level yet. After the first round, this page shows how much you had right and how long you took.', chartScore: 'Correct per round', chartTime: 'Average time per exercise', roundPoint: 'Round {i}, {date}: {score} correct, {time} per exercise', allRounds: 'Rounds', tRound: 'Round', tDate: 'Date', tScore: 'Correct', tTime: 'Per exercise', clearSure: 'Are you sure? Erase everything',
+    controlsTitle: 'Controls', controls: ['Drag to move; use the mouse wheel or two fingers to zoom.', 'With the keyboard: go to the print with Tab, move with the arrow keys (Shift is faster), set a point with Enter and zoom with + and −.', 'The same code gives the same exercise, also on another computer. That is how you share one.'],
+    resultsTitle: 'All exercises together', noResults: 'No exercises done yet.', ofTotal: '{n} of {total} correct', r_pattern: 'Pattern, total', r_side: 'Ulnar or radial', r_count: 'Ridge counting', r_minutiae: 'Minutiae', r_conclusion: 'Conclusion when comparing', r_falseMatch: 'Wrongly called the same source', r_falseExclusion: 'Wrongly excluded', clear: 'Erase all results',
+    limits: ['All fingerprints are made by this program. They belong to nobody.', 'This is practice material, not training as a fingerprint examiner. Do not use it for casework.',
+      'In a timed round, the clock only runs while the exercise is open. For minutiae, the score is the points marked correctly, divided by all minutiae plus the false points.', 'The patterns occur equally often. In real fingers they do not.', 'Central pocket loops and accidental whorls are not included.', 'A point counts within 0.46 mm of the minutia. Points that are unclear in the print are not scored.',
+      'The Dutch police annex gives no fixed number of points for an identification. The limit of 8 usable points is a choice of this program.', 'The Dutch police use eight possible conclusions; here you practise four. In a real examination, a second expert repeats the whole examination without knowing the first conclusion.'],
+    sourcesTitle: 'Sources', sources: [['Dutch police: annex on fingermark examination (conclusions, method, terms; in Dutch)', politie], ['NIST: pattern classification', nist], ['NIST: glossary', glossary], ['NIST: guide to marking up prints', guide]],
+    networkSealed: 'Everything happens on your own device.',
+  },
+};
+}
+</script>
+<script>
+'use strict';
+// Shows one print on a canvas: drag to move, wheel, pinch or + and - to zoom, click or Enter to point at something.
+// draw(pen) adds the marks; positions in there are the units of print.js.
+class Viewer {
+  constructor(canvas, { onPoint, draw, label }) {
+    Object.assign(this, { canvas, onPoint, draw, label, print: null, zoom: 1, x: 0, y: 0, cursor: null });
+    this.fingers = new Map();
+    new ResizeObserver(() => { const f = this.frame; if (this.print && f) this.show(this.print, f); else this.paint(); }).observe(canvas);
+    canvas.addEventListener('pointerdown', (e) => {
+      canvas.setPointerCapture(e.pointerId);
+      this.fingers.set(e.pointerId, [e.offsetX, e.offsetY]);
+      this.moved = this.fingers.size > 1 ? 99 : 0;
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      const was = this.fingers.get(e.pointerId);
+      if (!was) return;
+      const now = [e.offsetX, e.offsetY], other = [...this.fingers].find(([id]) => id !== e.pointerId)?.[1];
+      this.moved += Math.hypot(now[0] - was[0], now[1] - was[1]);
+      this.fingers.set(e.pointerId, now);
+      if (other) this.zoomBy(Math.hypot(now[0] - other[0], now[1] - other[1]) / Math.max(1, Math.hypot(was[0] - other[0], was[1] - other[1])), (now[0] + other[0]) / 2, (now[1] + other[1]) / 2);
+      else if (this.moved > 5) { this.x -= (now[0] - was[0]) / this.zoom; this.y -= (now[1] - was[1]) / this.zoom; this.frame = null; this.paint(); }
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      if (!this.fingers.delete(e.pointerId) || this.fingers.size || this.moved > 5 || !this.print) return;
+      this.cursor = null;
+      this.point([this.x + e.offsetX / this.zoom, this.y + e.offsetY / this.zoom], (e.pointerType === 'mouse' ? 9 : 18) / this.zoom);
+    });
+    canvas.addEventListener('pointercancel', (e) => this.fingers.delete(e.pointerId));
+    canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.zoomBy(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY); }, { passive: false });
+    canvas.addEventListener('blur', () => { this.cursor = null; this.paint(); });
+    canvas.addEventListener('keydown', (e) => {
+      if (!this.print || e.ctrlKey || e.metaKey || e.altKey) return;
+      const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      const w = canvas.clientWidth / this.zoom, h = canvas.clientHeight / this.zoom;
+      if (step) {
+        const far = e.shiftKey ? 12 : 2, c = this.cursor ?? [this.x + w / 2, this.y + h / 2];
+        this.cursor = [c[0] + step[0] * far, c[1] + step[1] * far];
+        if (this.cursor[0] < this.x || this.cursor[0] > this.x + w) this.x = this.cursor[0] - w / 2;
+        if (this.cursor[1] < this.y || this.cursor[1] > this.y + h) this.y = this.cursor[1] - h / 2;
+        this.paint();
+      } else if (e.key === 'Enter' && this.cursor) this.point(this.cursor, 9 / this.zoom);
+      else if (e.key === '+' || e.key === '=') this.zoomBy(1.3);
+      else if (e.key === '-') this.zoomBy(1 / 1.3);
+      else return;
+      e.preventDefault();
+    });
+  }
+  point([x, y], reach) { if (x >= 0 && y >= 0 && x <= Print.W && y <= Print.H) this.onPoint({ x, y }, reach); }
+  show(print, frame = { x: 0, y: 0, w: Print.W, h: Print.H }) { // frame: the part to fill the canvas with
+    if (print !== this.print) {
+      this.print = print;
+      this.image = Object.assign(document.createElement('canvas'), { width: print.w, height: print.h });
+      const c = this.image.getContext('2d'), data = c.createImageData(print.w, print.h);
+      const [dark, light] = print.kind === 'mark' ? [[24, 26, 31], [236, 238, 239]] : [[24, 27, 58], [255, 255, 255]]; // powder on film, or ink on a card
+      for (let i = 0; i < print.gray.length; i++) {
+        const v = print.gray[i] / 255;
+        for (let k = 0; k < 3; k++) data.data[i * 4 + k] = dark[k] + (light[k] - dark[k]) * v;
+        data.data[i * 4 + 3] = 255;
+      }
+      c.putImageData(data, 0, 0);
+    }
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    if (w && h) {
+      this.zoom = Math.min(w / frame.w, h / frame.h) * 0.96;
+      this.x = frame.x + frame.w / 2 - w / this.zoom / 2;
+      this.y = frame.y + frame.h / 2 - h / this.zoom / 2;
+    }
+    this.frame = frame;
+    this.paint();
+  }
+  zoomBy(by, px = this.canvas.clientWidth / 2, py = this.canvas.clientHeight / 2) {
+    const zoom = Math.max(0.6, Math.min(14, this.zoom * by));
+    this.x += px / this.zoom - px / zoom;
+    this.y += py / this.zoom - py / zoom;
+    this.zoom = zoom;
+    this.frame = null;
+    this.paint();
+  }
+  paint() {
+    if (this.waiting) return;
+    this.waiting = requestAnimationFrame(() => { this.waiting = 0; this.paintNow(); });
+  }
+  paintNow() {
+    const { canvas, zoom } = this, dpr = devicePixelRatio || 1, w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+    if (!w || !h) return;
+    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+    const c = canvas.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, w, h);
+    if (!this.print) return;
+    c.setTransform(dpr * zoom, 0, 0, dpr * zoom, -this.x * zoom * dpr, -this.y * zoom * dpr);
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(this.image, 0, 0, Print.W, Print.H);
+    // Marks keep the same thickness at every zoom.
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const at = (p) => [(p.x - this.x) * zoom, (p.y - this.y) * zoom];
+    const pen = {
+      c, at, zoom,
+      line(points, colour, { wide = 2.5, dash = [] } = {}) { // white below, so that it shows on dark ridges
+        for (const [s, width] of [['#fff', wide + 3], [colour, wide]]) {
+          c.beginPath(); c.setLineDash(dash); c.strokeStyle = s; c.lineWidth = width;
+          points.forEach((p, i) => { const [x, y] = at(p); if (i) c.lineTo(x, y); else c.moveTo(x, y); });
+          c.stroke();
+        }
+      },
+      sign(p, shape, colour, { r = 9, dash = [], text } = {}) {
+        const [x, y] = at(p);
+        for (const [s, width] of [['#fff', 5.5], [colour, 2.5]]) { c.beginPath(); c.setLineDash(dash); c.strokeStyle = s; c.lineWidth = width; Viewer.shape(c, shape, x, y, r); c.stroke(); }
+        if (text !== undefined) {
+          c.font = '600 14px "Segoe UI",system-ui,sans-serif'; c.setLineDash([]); c.lineWidth = 4; c.strokeStyle = '#fff'; c.lineJoin = 'round';
+          c.strokeText(text, x + r + 3, y - r + 4); c.fillStyle = colour; c.fillText(text, x + r + 3, y - r + 4);
+        }
+      },
+    };
+    this.draw(pen);
+    const [sx, sy] = [16, canvas.clientHeight - 16], mm = Print.MM * zoom * 5; // scale of 5 mm
+    c.setLineDash([]); c.fillStyle = 'rgba(255,255,255,.88)'; c.fillRect(sx - 8, sy - 24, mm + 16, 32);
+    c.strokeStyle = c.fillStyle = '#1b2143'; c.lineWidth = 1.5; c.beginPath();
+    for (let k = 0; k <= 5; k++) { c.moveTo(sx + (mm * k) / 5, sy); c.lineTo(sx + (mm * k) / 5, sy - (k % 5 ? 5 : 9)); }
+    c.moveTo(sx, sy); c.lineTo(sx + mm, sy); c.stroke();
+    c.font = '12px "Segoe UI",system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('5 mm', sx + mm / 2, sy - 9); c.textAlign = 'left';
+    if (this.cursor) {
+      const [x, y] = at({ x: this.cursor[0], y: this.cursor[1] });
+      for (const [s, width] of [['#fff', 5], ['#b0236b', 2]]) { c.strokeStyle = s; c.lineWidth = width; c.beginPath(); c.moveTo(x - 16, y); c.lineTo(x - 4, y); c.moveTo(x + 4, y); c.lineTo(x + 16, y); c.moveTo(x, y - 16); c.lineTo(x, y - 4); c.moveTo(x, y + 4); c.lineTo(x, y + 16); c.stroke(); }
+    }
+  }
+  // Circle for a ridge ending, square for a split, cross for a mistake, triangle for a delta.
+  static shape(c, shape, x, y, r) {
+    if (shape === 'end') c.arc(x, y, r, 0, 2 * Math.PI);
+    else if (shape === 'split') c.rect(x - r * 0.88, y - r * 0.88, r * 1.76, r * 1.76);
+    else if (shape === 'cross') { c.moveTo(x - r * 0.7, y - r * 0.7); c.lineTo(x + r * 0.7, y + r * 0.7); c.moveTo(x + r * 0.7, y - r * 0.7); c.lineTo(x - r * 0.7, y + r * 0.7); }
+    else if (shape === 'delta') { c.moveTo(x, y - r); c.lineTo(x + r, y + r * 0.7); c.lineTo(x - r, y + r * 0.7); c.closePath(); }
+  }
+}
+globalThis.Viewer = Viewer;
+</script>
+<script>
+'use strict';
+// The progress page: two charts with the same rounds, how much was right and how long it took.
+const Progress = (() => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = (tag, props = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(props)) e.setAttribute(k, v); e.append(...kids); return e; };
+  const percent = (v) => `${Math.round(v * 100)}%`;
+  const time = (ms) => { // 8.4 s, 34 s or 2:05 min
+    const s = Math.round(ms / 1000);
+    return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min` : `${num(ms / 1000, ms < 20000 ? 1 : 0)} s`;
+  };
+  const day = (at, long) => new Date(at).toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-GB', { day: 'numeric', month: 'short', ...(long && { year: 'numeric', hour: '2-digit', minute: '2-digit' }) });
+
+  function chart(name, rounds, value, ticks, label, width, onPick) {
+    const height = 190, left = 58, right = 18, top = 12, bottom = 28, most = ticks.at(-1);
+    const x = (i) => (rounds.length === 1 ? (left + width - right) / 2 : left + ((width - left - right) * i) / (rounds.length - 1));
+    const y = (v) => height - bottom - ((height - top - bottom) * v) / most;
+    const s = svg('svg', { width, height, viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': name });
+    for (const t of ticks) s.append(svg('line', { class: 'grid', x1: left, x2: width - right, y1: y(t), y2: y(t) }), svg('text', { x: left - 8, y: y(t) + 4, 'text-anchor': 'end' }, label(t)));
+    s.append(svg('text', { x: x(0), y: height - 8, 'text-anchor': rounds.length === 1 ? 'middle' : 'start' }, day(rounds[0].at)));
+    if (rounds.length > 1 && day(rounds[0].at) !== day(rounds.at(-1).at)) s.append(svg('text', { x: x(rounds.length - 1), y: height - 8, 'text-anchor': 'end' }, day(rounds.at(-1).at)));
+    const guide = svg('line', { class: 'guide', y1: top, y2: height - bottom });
+    s.append(guide, svg('polyline', { class: 'curve', points: rounds.map((r, i) => `${x(i)},${y(value(r))}`).join(' ') }));
+    if (rounds.length <= 40) rounds.forEach((r, i) => s.append(svg('circle', { class: 'dot', cx: x(i), cy: y(value(r)), r: 4 })));
+    const here = svg('circle', { class: 'here', r: 6.5 });
+    s.append(here);
+    const nearest = (e) => onPick(rounds.length === 1 ? 0 : Math.max(0, Math.min(rounds.length - 1, Math.round(((e.offsetX - left) / (width - left - right)) * (rounds.length - 1)))));
+    s.addEventListener('pointermove', nearest);
+    s.addEventListener('pointerdown', nearest);
+    return { s, mark(i) { guide.setAttribute('x1', x(i)); guide.setAttribute('x2', x(i)); here.setAttribute('cx', x(i)); here.setAttribute('cy', y(value(rounds[i]))); } };
+  }
+
+  // Fills `box` with the charts and `table` with the same numbers, newest first.
+  function draw(box, table, rounds) {
+    const width = Math.max(260, box.clientWidth), text = el('p', { className: 'point' });
+    text.setAttribute('aria-live', 'polite');
+    let at = rounds.length - 1;
+    const pick = (i) => {
+      at = i;
+      charts.forEach((c) => c.mark(i));
+      text.textContent = t('roundPoint', { i: num(i + 1), date: day(rounds[i].at, true), score: percent(rounds[i].score), time: time(rounds[i].ms) });
+    };
+    const charts = [
+      chart(t('chartScore'), rounds, (r) => r.score, [0, 0.25, 0.5, 0.75, 1], percent, width, pick),
+      chart(t('chartTime'), rounds, (r) => r.ms / 1000, Round.axis(Math.max(...rounds.map((r) => r.ms)) / 1000), (s) => (s ? time(s * 1000) : '0'), width, pick),
+    ];
+    box.replaceChildren(text, el('h3', {}, t('chartScore')), charts[0].s, el('h3', {}, t('chartTime')), charts[1].s);
+    box.onkeydown = (e) => {
+      const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (step && rounds[at + step]) { pick(at + step); e.preventDefault(); }
+    };
+    pick(at);
+    table.replaceChildren(el('thead', {}, el('tr', {}, ...['tRound', 'tDate', 'tScore', 'tTime'].map((k) => el('th', { scope: 'col' }, t(k))))),
+      el('tbody', {}, ...rounds.map((r, i) => el('tr', {}, ...[num(i + 1), day(r.at, true), percent(r.score), time(r.ms)].map((v) => el('td', {}, v)))).reverse()));
+  }
+  return { draw, percent, time };
+})();
+globalThis.Progress = Progress;
+</script>
+<script>
+'use strict';
+// The screen. kit.js supplies $, el, t, num, recall, remember, download and start.
+const INK = { mine: '#0b57c4', good: '#0b7a41', missed: '#c25e00', bad: '#c3202d', type: '#7a2fb5', form: '#b0236b' };
+let mode = recall('mode', 'P'), level = recall('level', 1), ex = null, answer = null, job = 0, message = null;
+let round = null;  // against the clock: { done: [{ score, ms }], clock, open }; open is true while an answer is awaited
+let page = 'practice', shown = { mode, level }, last = null; // the progress page: what it shows, and the round that was just finished
+const ready = new Map(); // exercises made in advance
+
+// ---------- making exercises ----------
+const pause = () => new Promise((done) => { const c = new MessageChannel(); c.port1.onmessage = done; c.port2.postMessage(0); });
+async function make(code, wanted, onProgress) { // returns null when it is no longer wanted
+  const steps = Exercise.build(code);
+  let last = performance.now();
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+    onProgress?.(r.value);
+    if (performance.now() - last > 14) { await pause(); last = performance.now(); if (!wanted()) return null; }
+  }
+}
+async function open(code) {
+  const mine = ++job, byButton = document.activeElement === $('next');
+  ({ mode, level } = Exercise.parse(code));
+  remember('mode', mode); remember('level', level);
+  ex = ready.get(code) ?? null;
+  ready.clear();
+  message = null;
+  render();
+  if (!ex) {
+    $('progress').value = 0;
+    const made = await make(code, () => mine === job, (p) => { $('progress').value = p; });
+    if (!made) return;
+    ex = made;
+  }
+  answer = { P: () => ({ step: 0 }), M: () => ({ type: 'end', marks: [], score: null }), V: () => ({ pairs: [], half: null, choice: null, score: null }) }[mode]();
+  if (round) round.open = true;
+  render();
+  if (mode === 'V') { views.mark.show(ex.mark, around(ex.mark)); views.print.show(ex.print); }
+  else views.print.show(ex.print, mode === 'M' ? grown(ex.box) : undefined);
+  if (round) {
+    round.clock.start();
+    if (document.hidden) round.clock.pause();
+    tick();
+    if (byButton) (mode === 'P' ? $('task').querySelector('button') : views[mode === 'V' ? 'mark' : 'print'].canvas).focus({ preventScroll: true });
+  }
+  // Prepare the next one while the person works on this one.
+  const following = Exercise.newCode(mode, level), next = await make(following, () => mine === job);
+  if (next) ready.set(following, next);
+}
+const fresh = () => { scrollTo(0, 0); return open([...ready.keys()].find((c) => c.startsWith(`${mode}${level}`)) ?? Exercise.newCode(mode, level)); };
+const grown = (b, by = 22) => ({ x: b.x - by, y: b.y - by, w: b.side + 2 * by, h: b.side + 2 * by });
+function around(print) { // the part of the image where the mark is
+  let [x0, y0, x1, y1] = [Print.W, Print.H, 0, 0];
+  for (let y = 0; y < Print.H; y += 4) for (let x = 0; x < Print.W; x += 4) if (print.visible(x, y)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  return x1 > x0 ? { x: x0 - 15, y: y0 - 15, w: x1 - x0 + 30, h: y1 - y0 + 30 } : undefined;
+}
+
+// ---------- against the clock ----------
+function startRound(m = mode, l = level) {
+  mode = m; level = l; page = 'practice'; last = null;
+  round = { done: [], clock: Round.clock(), open: false };
+  fresh();
+}
+function answered() { // called when the timed question of an exercise is answered
+  if (!round) return;
+  round.done.push({ score: Round.share[mode](ex, answer), ms: round.clock.read() });
+  round.clock.pause();
+  round.open = false;
+  if (round.done.length < Round.SIZE[mode]) return;
+  const all = recall('rounds', []), before = Round.pick(all, mode, level).at(-1);
+  last = { now: Round.total(mode, level, round.done), before };
+  last.kept = remember('rounds', [...all, last.now]);
+}
+function tick() {
+  if (!round) return;
+  const s = Math.floor(round.clock.read() / 1000);
+  $('roundClock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+setInterval(tick, 250);
+document.addEventListener('visibilitychange', () => { if (round?.open) { if (document.hidden) round.clock.pause(); else round.clock.resume(); } });
+
+// ---------- results on this device ----------
+function record(what, right) {
+  const all = recall('results', {}), r = (all[what] ??= [0, 0]);
+  r[0]++; if (right) r[1]++;
+  remember('results', all);
+}
+
+// ---------- pointing ----------
+const shut = () => !ex || !answer;
+function pointMark(p, reach) { // minutiae
+  if (shut() || answer.score) return;
+  const i = answer.marks.findIndex((m) => Math.hypot(m.x - p.x, m.y - p.y) < reach);
+  if (i < 0) { if (Exercise.within(ex.box, p)) { answer.marks.push({ ...p, type: answer.type }); message = null; } else message = ['outside']; }
+  else if (answer.marks[i].type === answer.type) answer.marks.splice(i, 1);
+  else answer.marks[i].type = answer.type;
+  render();
+}
+function pointPair(side, p, reach) { // comparison: first in one print, then in the other
+  if (shut() || answer.score) return;
+  const i = answer.pairs.findIndex((q) => Math.hypot(q[side].x - p.x, q[side].y - p.y) < reach);
+  if (i >= 0 && !answer.half) answer.pairs.splice(i, 1);
+  else if (answer.half && answer.half.side !== side) { answer.pairs.push({ [answer.half.side]: answer.half.p, [side]: p }); answer.half = null; }
+  else if (answer.half && Math.hypot(answer.half.p.x - p.x, answer.half.p.y - p.y) < reach) answer.half = null;
+  else answer.half = { side, p };
+  render();
+}
+
+// ---------- drawing on the prints ----------
+const xy = ([x, y]) => ({ x, y });
+function drawPrint(pen) {
+  if (shut()) return;
+  if (mode === 'P' && answer.step > 0) {
+    if (ex.line && answer.step > 1) pen.line(ex.line.map(xy), INK.form);
+    ex.cores.forEach((p) => pen.sign(xy(p), 'end', INK.form, { r: 7, text: t('core') }));
+    ex.deltas.forEach((p) => pen.sign(xy(p), 'delta', INK.form, { text: t('delta') }));
+  }
+  if (mode === 'M') {
+    const { x, y, side } = ex.box;
+    pen.line([[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]].map(([a, b]) => ({ x: x + a * side, y: y + b * side })), INK.form, { wide: 2 });
+    if (!answer.score) return answer.marks.forEach((m) => pen.sign(m, m.type, INK.mine));
+    for (const m of answer.score.missed) pen.sign(m, m.type, INK.missed, { dash: [5, 4], r: 11 });
+    for (const a of answer.score.judged) {
+      if (a.verdict === 'extra') pen.sign(a, 'cross', INK.bad);
+      else if (a.verdict === 'unscored') pen.sign(a, a.type, '#666');
+      else pen.sign(a.m, a.m.either ? a.type : a.m.type, a.verdict === 'found' ? INK.good : INK.type);
+    }
+  }
+  if (mode === 'V') drawPairs(pen, 'b');
+}
+function drawPairs(pen, side) {
+  if (shut()) return;
+  if (answer.score) for (const s of ex.shared) pen.sign(side === 'a' ? s.mark : s.print, s.mark.type, INK.missed, { dash: [5, 4], r: 11 });
+  (answer.score?.pairs ?? answer.pairs).forEach((p, i) => pen.sign(p[side], 'end', !answer.score ? INK.mine : p.right ? INK.good : INK.bad, { r: 7, text: i + 1 }));
+  if (answer.half?.side === side) pen.sign(answer.half.p, 'end', INK.mine, { r: 7, dash: [4, 3], text: answer.pairs.length + 1 });
+}
+const views = {
+  mark: new Viewer($('markView'), { onPoint: (p, r) => pointPair('a', p, r), draw: (pen) => drawPairs(pen, 'a') }),
+  print: new Viewer($('printView'), { onPoint: (p, r) => (mode === 'M' ? pointMark(p, r) : mode === 'V' && pointPair('b', p, r)), draw: drawPrint }),
+};
+
+// ---------- the form ----------
+const cell = (...kids) => el('div', { className: 'cell' }, ...kids.filter(Boolean));
+const title = (key) => el('h2', {}, t(key));
+const say = (text, className = '') => el('p', { className }, text);
+const button = (key, onclick, props = {}) => el('button', { type: 'button', onclick, ...props }, t(key));
+const act = (key, onclick, props) => button(key, onclick, { className: 'act', ...props });
+// Buttons of which one is the right answer; after answering they show which.
+function choices(prefix, keys, given, right, pick, extra = '') {
+  return el('div', { className: `answers ${extra}` }, ...keys.map((k) => button(prefix + k, () => pick(k), { disabled: given !== undefined, className: given === undefined ? '' : k === right ? 'right' : k === given ? 'wrong' : '' })));
+}
+function signLine(shape, colour, text, n, dash = '') {
+  const paths = { end: '<circle cx="14" cy="14" r="8"/>', split: '<rect x="7" y="7" width="14" height="14"/>', cross: '<path d="M8 8 20 20M20 8 8 20"/>', both: '<circle cx="8" cy="14" r="5"/><rect x="16" y="9" width="10" height="10"/>' };
+  const li = el('li');
+  li.innerHTML = `<svg width="28" height="28" fill="none" stroke="${colour}" stroke-width="2.5" stroke-dasharray="${dash}" aria-hidden="true">${paths[shape]}</svg>`;
+  li.append(el('span', {}, text), el('b', {}, n === undefined ? '' : num(n)));
+  return li;
+}
+
+function formP() {
+  const a = answer, right = a.pattern === ex.pattern, out = [];
+  out.push(cell(title('askPattern'), choices('p_', Print.PATTERNS, a.pattern, ex.pattern, (k) => {
+    a.pattern = k; a.step = 1; record('pattern', k === ex.pattern); record(`p_${ex.pattern}`, k === ex.pattern); answered(); render();
+  }, 'patterns'), a.step > 0 && say(right ? t('right') : t('patternWas', { p: t('p_' + ex.pattern) }), right ? 'good' : 'bad'), a.step > 0 && say(t('why_' + ex.pattern))));
+  if (a.step > 0 && ex.side && !round) { // a timed round only asks for the pattern, so that every exercise is the same amount of work
+    out.push(cell(title('askSide'), say(t('hand_' + ex.hand)), choices('s_', ['ulnar', 'radial'], a.side, ex.side, (k) => { a.side = k; a.step = 2; record('side', k === ex.side); render(); }),
+      a.side && say(t('sideWhy_' + ex.side), a.side === ex.side ? 'good' : 'bad')));
+  }
+  if (a.step > 1) {
+    const input = el('input', { type: 'number', min: 0, max: 40, id: 'count', disabled: a.step > 2, value: a.count ?? '' });
+    const form = el('form', { className: 'row', onsubmit: (e) => {
+      e.preventDefault();
+      if (input.value === '') return;
+      a.count = Number(input.value); a.step = 3; record('count', Math.abs(a.count - ex.count) <= 1); render();
+    } }, input, el('button', { className: 'act', disabled: a.step > 2 }, t('check')));
+    const off = Math.abs(a.count - ex.count);
+    out.push(cell(el('h2', {}, el('label', { htmlFor: 'count' }, t('askCount'))), say(t('countHow'), 'dim'), form, a.step > 2 && say(t(off === 0 ? 'countRight' : off === 1 ? 'countNear' : 'countWrong', { n: ex.count }), off <= 1 ? 'good' : 'bad')));
+  }
+  return out;
+}
+function formM() {
+  const a = answer, s = a.score;
+  if (!s) {
+    const type = (k) => el('label', {}, el('input', { type: 'radio', name: 'type', value: k, checked: a.type === k, onchange: () => { a.type = k; } }), el('span', {}, t('m_' + k)));
+    return [cell(title('askMinutiae'), say(t('minutiaeHow')), el('fieldset', { id: 'types' }, el('legend', {}, t('markAs')), type('end'), type('split')),
+      el('ul', { className: 'legend' }, signLine('end', INK.mine, t('ends'), a.marks.filter((m) => m.type === 'end').length), signLine('split', INK.mine, t('splits'), a.marks.filter((m) => m.type === 'split').length)),
+      act('check', () => { a.score = Exercise.scoreMinutiae(ex, a.marks); message = null; const { found, total, extra } = a.score; record('minutiae', found >= 0.8 * total && extra <= 0.2 * total); answered(); render(); }, { disabled: !a.marks.length }))];
+  }
+  return [cell(el('h2', {}, t('foundOf', { n: s.found, total: s.total })), el('ul', { className: 'legend' },
+    signLine('both', INK.good, t('l_found'), s.found), signLine('both', INK.type, t('l_type'), s.type), signLine('both', INK.missed, t('l_missed'), s.missed.length, '3 2'), signLine('cross', INK.bad, t('l_extra'), s.extra),
+    ...(s.unscored ? [signLine('both', '#666', t('l_unscored'), s.unscored)] : [])),
+  s.type > 0 && say(t('typeTip')), s.extra > 0 && say(t('extraTip')), say(t('minutiaePass'), 'dim'))];
+}
+function formV() {
+  const a = answer, s = a.score, out = [];
+  if (!s) {
+    out.push(cell(title('askPairs'), say(t('pairsHow')), say(a.half ? t(a.half.side === 'a' ? 'nowPrint' : 'nowMark') : t('pairCount', { n: a.pairs.length }), a.half ? 'warn' : ''),
+      a.pairs.length > 0 && el('ul', { className: 'pairs', ariaLabel: t('removePair') }, ...a.pairs.map((_, i) => el('li', {}, el('button', { type: 'button', title: t('removePair'), ariaLabel: `${t('removePair')} ${i + 1}`, onclick: () => { a.pairs.splice(i, 1); render(); } }, `${i + 1} ×`))))));
+    out.push(cell(title('askConclusion'), el('div', { className: 'answers' }, ...['same', 'possible', 'none', 'different'].map((k) => button('c_' + k, () => {
+      a.choice = k; a.half = null;
+      a.score = { verdict: Exercise.scoreConclusion(ex, k), pairs: Exercise.scorePairs(ex, a.pairs) };
+      record('conclusion', a.score.verdict === 'right');
+      if (a.score.verdict === 'wrong') record(k === 'same' ? 'falseMatch' : 'falseExclusion', false);
+      answered();
+      render();
+    })))));
+    return out;
+  }
+  const good = s.pairs.filter((p) => p.right).length;
+  out.push(cell(el('h2', {}, t(ex.same ? 'truthSame' : 'truthDifferent')), say(t('youSaid', { c: t('c_' + a.choice) })),
+    say(t(`v_${s.verdict}`, { n: ex.same ? ex.shared.length : ex.usable, few: Exercise.FEW }), { right: 'good', careful: 'warn', thin: 'warn', wrong: 'bad' }[s.verdict])));
+  out.push(cell(s.pairs.length ? say(ex.same ? t('pairsRight', { n: good, total: s.pairs.length }) : t('pairsFalse', { n: s.pairs.length })) : null, say(t(ex.same ? 'seeShared' : 'seeDifferent', { n: ex.shared.length })),
+    el('ul', { className: 'legend' }, ...(good ? [signLine('end', INK.good, t('l_pair'))] : []), ...(s.pairs.length > good ? [signLine('end', INK.bad, t('l_badPair'))] : []), ...(ex.same ? [signLine('both', INK.missed, t('l_shared'), undefined, '3 2')] : []))));
+  return out;
+}
+
+function renderResults() {
+  const all = recall('results', {}), rows = ['pattern', ...Print.PATTERNS.map((p) => 'p_' + p), 'side', 'count', 'minutiae', 'conclusion'].filter((k) => all[k]);
+  $('results').replaceChildren(...(rows.length ? rows.map((k) => el('tr', {}, el('th', { scope: 'row' }, t(k.startsWith('p_') ? k : 'r_' + k)), el('td', {}, t('ofTotal', { n: all[k][1], total: all[k][0] })))) : [el('tr', {}, el('td', {}, t('noResults')))]),
+    ...['falseMatch', 'falseExclusion'].filter((k) => all[k]).map((k) => el('tr', {}, el('th', { scope: 'row' }, t('r_' + k)), el('td', {}, num(all[k][0])))));
+  $('clear').hidden = !rows.length && !recall('rounds', []).length;
+  showProgress($('results'), rows.filter((k) => !k.startsWith('p_')).map((k) => [...bothNames('r_' + k), all[k][1], all[k][0]])); // the patterns are in the total already
+}
+function renderHistory() {
+  const rounds = Round.pick(recall('rounds', []), shown.mode, shown.level);
+  document.querySelectorAll('#histModes input').forEach((i) => { i.checked = i.value === shown.mode; });
+  document.querySelectorAll('#histLevels input').forEach((i) => { i.checked = Number(i.value) === shown.level; });
+  $('histStart').textContent = t('startRound', { n: Round.SIZE[shown.mode] });
+  const show = (r) => ({ score: Progress.percent(r.score), time: Progress.time(r.ms) });
+  $('roundDone').textContent = !last ? '' : [t('roundDone', show(last.now)), last.before && t('roundBefore', show(last.before)), !last.kept && t('notKept')].filter(Boolean).join(' ');
+  $('noRounds').hidden = rounds.length > 0;
+  $('charts').hidden = $('roundsPart').hidden = !rounds.length;
+  if (rounds.length) Progress.draw($('charts'), $('rounds'), rounds);
+  else { $('charts').replaceChildren(); $('rounds').replaceChildren(); }
+}
+function render() {
+  const history = page === 'history', full = round && round.done.length === Round.SIZE[mode];
+  $('practice').hidden = history; $('history').hidden = !history;
+  document.body.classList.toggle('timed', !!round);
+  document.querySelectorAll('#modes button').forEach((b) => { b.setAttribute('aria-current', history ? b.id === 'showHistory' : b.dataset.mode === mode); b.disabled = !!round; });
+  $('setup').hidden = !!round; $('round').hidden = !round;
+  $('startRound').textContent = t('startRound', { n: Round.SIZE[mode] });
+  if (round) $('roundCount').textContent = t('roundCount', { i: Math.min(Round.SIZE[mode], round.done.length + (round.open || !answer || !ex ? 1 : 0)), n: Round.SIZE[mode] });
+  $('next').textContent = t(full ? 'seeRound' : 'next');
+  $('next').disabled = !!round && (round.open || !ex);
+  document.querySelectorAll('#levels input').forEach((i) => { i.checked = Number(i.value) === level; });
+  for (const k of ['controls', 'sources']) $(k).replaceChildren(...TEXT[lang][k].map((x) => el('li', {}, ...(Array.isArray(x) ? [el('a', { href: x[1], target: '_blank', rel: 'noreferrer' }, x[0])] : [x]))));
+  document.querySelectorAll('.zoom').forEach((z) => {
+    const v = views[z.dataset.view];
+    z.replaceChildren(...[['−', 'zoomOut', () => v.zoomBy(1 / 1.4)], ['+', 'zoomIn', () => v.zoomBy(1.4)], [t('whole'), 'zoomAll', () => v.show(v.print)]].map(([text, label, onclick]) => el('button', { type: 'button', title: t(label), ariaLabel: t(label), onclick }, text)));
+  });
+  $('markPane').hidden = mode !== 'V';
+  $('prints').classList.toggle('two', mode === 'V');
+  $('printName').textContent = t(mode === 'V' ? 'reference' : ex?.print.kind === 'mark' ? 'mark' : 'print');
+  $('markView').ariaLabel = t('mark'); $('printView').ariaLabel = $('printName').textContent;
+  $('busy').hidden = !!ex;
+  $('status').textContent = message ? t(...message) : '';
+  if (ex) $('code').value = ex.code;
+  const held = document.activeElement?.closest('#task') && [...$('task').querySelectorAll('button, input')].indexOf(document.activeElement);
+  $('task').replaceChildren(...(shut() ? [] : { P: formP, M: formM, V: formV }[mode]()));
+  if (typeof held === 'number' && held >= 0) { // the form is built again after every answer: keep the keyboard where it was
+    const list = [...$('task').querySelectorAll('button, input')];
+    (list.slice(held).find((b) => !b.disabled) ?? $('next')).focus();
+  }
+  renderResults();
+  if (history) renderHistory();
+  views.mark.paint(); views.print.paint();
+}
+
+document.querySelectorAll('#modes [data-mode]').forEach((b) => { b.onclick = () => { page = 'practice'; last = null; if (b.dataset.mode !== mode) open(Exercise.newCode(b.dataset.mode, level)); else render(); }; });
+function showHistory() { page = 'history'; shown = { mode, level }; render(); }
+$('showHistory').onclick = showHistory;
+document.querySelectorAll('#histModes input').forEach((i) => { i.onchange = () => { shown.mode = i.value; last = null; render(); }; });
+document.querySelectorAll('#histLevels input').forEach((i) => { i.onchange = () => { shown.level = Number(i.value); last = null; render(); }; });
+$('startRound').onclick = () => startRound();
+$('histStart').onclick = () => startRound(shown.mode, shown.level);
+$('stopRound').onclick = () => { const full = round.done.length === Round.SIZE[mode]; round = null; message = full ? null : ['roundStopped']; render(); };
+new ResizeObserver(() => { if (page === 'history') renderHistory(); }).observe($('history'));
+document.querySelectorAll('#levels input').forEach((i) => { i.onchange = () => open(Exercise.newCode(mode, Number(i.value))); });
+$('codeForm').onsubmit = (e) => {
+  e.preventDefault();
+  const c = Exercise.parse($('code').value);
+  if (c) open(c.code); else { message = ['badCode']; $('status').textContent = t('badCode'); }
+};
+$('next').onclick = () => {
+  if (round && round.done.length === Round.SIZE[mode]) { round = null; showHistory(); $('histStart').focus({ preventScroll: true }); scrollTo(0, 0); } else fresh();
+};
+start();
+let sure = false; // erasing asks for a second click
+$('clear').onclick = () => {
+  if (sure) { remember('results', {}); remember('rounds', []); last = null; }
+  sure = !sure;
+  render();
+  $('clear').textContent = t(sure ? 'clearSure' : 'clear');
+};
+$('clear').onblur = () => { sure = false; $('clear').textContent = t('clear'); };
+fresh();
+</script>
+</body>
+</html>
