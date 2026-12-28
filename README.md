@@ -42,7 +42,7 @@ De plek van kern en delta bepaalt de richting van de lijnen, volgens het model v
 - Punten die in de afdruk onduidelijk zijn, tellen niet mee. Een minutia telt als gevonden binnen 0,46 mm.
 - In een ronde op tijd is de score bij minutiae: goed gezette punten, gedeeld door alle minutiae plus de onterechte punten. Bij een lus vraagt de ronde alleen het patroon.
 - Je voortgang staat alleen in de browser waarin je oefent. Wis je de browsergegevens, dan is die weg.
-- De grens van 8 bruikbare punten bij *Vergelijken* is een eigen keuze. De [vakbijlage van de politie](https://politie.nl/binaries/content/assets/politie/onderwerpen/cold-cases/dact-fol-hl-vakbijlage-dactyloscopisch-onderzoek-sporen-juli-2024.pdf) noemt geen vast aantal.
+- De grens van 8 bruikbare punten bij *Vergelijken* is een eigen keuze. De [vakbijlage van de politie](https://www.politie.nl/binaries/content/assets/politie/onderwerpen/forensische-opsporing/631c3c2f-b95e-4386-8749-40543825eeb5.pdf) noemt geen vast aantal.
 - Getest in Chromium, op computerformaat en telefoonformaat. Niet getest in Firefox en Safari, en niet beoordeeld door een dactyloscoop.
 
 ## Internet en updates
@@ -51,7 +51,7 @@ Alles gebeurt op je eigen apparaat; ook je resultaten blijven daar. Het programm
 
 ## Bronnen
 
-- [Politie: vakbijlage Dactyloscopisch onderzoek sporen](https://politie.nl/binaries/content/assets/politie/onderwerpen/cold-cases/dact-fol-hl-vakbijlage-dactyloscopisch-onderzoek-sporen-juli-2024.pdf), voor de werkwijze, conclusies en termen
+- [Politie: vakbijlage Dactyloscopisch onderzoek sporen](https://www.politie.nl/binaries/content/assets/politie/onderwerpen/forensische-opsporing/631c3c2f-b95e-4386-8749-40543825eeb5.pdf), voor de werkwijze, conclusies en termen
 - [NIST: Pattern Classification](https://tsapps.nist.gov/trainingtool/FundamentalAFISSearching/PatternClassification.html) en [Glossary](https://tsapps.nist.gov/trainingtool/ResourcesTab/Glossary.html), voor de patronen, kern, delta en minutiae
 
 ## Voor ontwikkelaars
