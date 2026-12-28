@@ -22,9 +22,13 @@ Installeren is niet nodig.
 - **Minutiae:** zet eindigende lijnen en splitsingen in een kader. Je ziet wat goed is, wat je miste en waar je een ander type koos.
 - **Vergelijken:** koppel punten in een spoor aan een referentieafdruk en trek een conclusie. In ongeveer de helft van de oefeningen komt het spoor van een andere vinger met hetzelfde patroon en de kern en delta op bijna dezelfde plek.
 - **Drie niveaus:** van een duidelijke afdruk tot een klein spoor met achtergrond, vervorming en plooien.
+- **Ronde op tijd:** 10 patronen, 3 oefeningen met minutiae of 4 vergelijkingen achter elkaar. De klok loopt alleen zolang een oefening open staat.
+- **Voortgang:** per soort oefening en niveau zie je van elke ronde hoeveel je goed had en hoe lang je er gemiddeld over deed.
 - **Codes:** een code zoals `M2-4821` geeft altijd dezelfde oefening, zodat je die kunt delen.
 
 ![Een spoor en een referentieafdruk vergelijken](docs/vergelijken.jpg)
+
+![De voortgang over twaalf verzonnen rondes](docs/voortgang.jpg)
 
 ## Hoe de afdrukken ontstaan
 
@@ -36,6 +40,8 @@ De plek van kern en delta bepaalt de richting van de lijnen, volgens het model v
 - De patronen komen even vaak voor. Bij echte vingers is dat niet zo.
 - De kring met centrale zak en samengestelde patronen zitten er niet in.
 - Punten die in de afdruk onduidelijk zijn, tellen niet mee. Een minutia telt als gevonden binnen 0,46 mm.
+- In een ronde op tijd is de score bij minutiae: goed gezette punten, gedeeld door alle minutiae plus de onterechte punten. Bij een lus vraagt de ronde alleen het patroon.
+- Je voortgang staat alleen in de browser waarin je oefent. Wis je de browsergegevens, dan is die weg.
 - De grens van 8 bruikbare punten bij *Vergelijken* is een eigen keuze. De [vakbijlage van de politie](https://politie.nl/binaries/content/assets/politie/onderwerpen/cold-cases/dact-fol-hl-vakbijlage-dactyloscopisch-onderzoek-sporen-juli-2024.pdf) noemt geen vast aantal.
 - Getest in Chromium, op computerformaat en telefoonformaat. Niet getest in Firefox en Safari, en niet beoordeeld door een dactyloscoop.
 
@@ -50,7 +56,7 @@ Alles gebeurt op je eigen apparaat; ook je resultaten blijven daar. Het programm
 
 ## Voor ontwikkelaars
 
-JavaScript in één HTML-bestand, omdat je er dan zonder installatie mee kunt oefenen, ook op een telefoon. Er zijn geen dependencies. `print.js` maakt de afdrukken en leest de minutiae, `exercise.js` maakt en scoort de oefeningen, `viewer.js` toont een afdruk en `app.js` de rest van het scherm. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
+JavaScript in één HTML-bestand, omdat je er dan zonder installatie mee kunt oefenen, ook op een telefoon. Er zijn geen dependencies. `print.js` maakt de afdrukken en leest de minutiae, `exercise.js` maakt en scoort de oefeningen, `round.js` regelt de rondes op tijd, `progress.js` tekent de voortgang, `viewer.js` toont een afdruk en `app.js` de rest van het scherm. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
 
 ```
 node --test       # tests
